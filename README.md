@@ -62,7 +62,19 @@ variable sets each one's role. Ten Kafka topics on Condense's managed cluster, a
 
 The rules are plain, tested code. No model decides who gets an ambulance.
 
-## Run it in 10 minutes (no Condense needed)
+## See it on your own computer in 1 minute (no Kafka, no installs)
+
+```
+python scripts/local_demo.py --quiet-city
+```
+
+This opens the control room at http://localhost:8080 and runs the same stage code as the five
+Condense apps, with an in-memory bus standing in for Kafka. The terminal prints every message as it
+moves between stages: the impact reading, the detector's flag, the verifier's SUSPECTED and then
+CONFIRMED or DISMISSED with its reason, the dispatch order, and the three messages. Add
+`--watch R07` to follow one rider's readings. Drop `--quiet-city` for random events about every 20 s.
+
+## Run it in 10 minutes with Kafka (no Condense needed)
 
 Needs Python 3.10+ and any Kafka (for example Apache Kafka 3.8 in KRaft mode on `localhost:9092`).
 

@@ -20,8 +20,6 @@ import signal
 import time
 from typing import Callable, Iterable
 
-from kafka import KafkaConsumer, KafkaProducer, TopicPartition
-
 log = logging.getLogger("kafka_io")
 
 
@@ -79,7 +77,8 @@ def decode(raw: bytes | None) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def make_producer() -> KafkaProducer:
+def make_producer():
+    from kafka import KafkaProducer  # imported here so local mode runs without the Kafka client
     return KafkaProducer(
         **base_config(),
         acks="all",
@@ -90,7 +89,8 @@ def make_producer() -> KafkaProducer:
     )
 
 
-def make_consumer(group: str | None, topics: Iterable[str], **extra) -> KafkaConsumer:
+def make_consumer(group: str | None, topics: Iterable[str], **extra):
+    from kafka import KafkaConsumer
     conf = base_config()
     conf.update(
         {
@@ -111,6 +111,7 @@ def make_consumer(group: str | None, topics: Iterable[str], **extra) -> KafkaCon
 
 def read_log(topic_name: str, timeout_s: float = 8.0) -> list[dict]:
     """Read a whole topic from the beginning (no group). Used to rebuild state at start-up."""
+    from kafka import TopicPartition
     consumer = make_consumer(None, [], consumer_timeout_ms=1500)
     name = topic(topic_name)
     deadline = time.time() + timeout_s
