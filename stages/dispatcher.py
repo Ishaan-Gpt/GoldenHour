@@ -10,8 +10,9 @@ log = logging.getLogger("dispatcher")
 
 def main() -> None:
     d = Dispatcher()
-    n = d.rebuild(read_log("dispatch_orders"))
-    log.info("rebuilt state from dispatch_orders log: %d incidents already dispatched", n)
+    n = d.rebuild(read_log("dispatch_orders"), read_log("incidents"), time.time())
+    log.info("rebuilt state: %d incidents already dispatched, %d confirmed and still waiting for a unit",
+             n, len(d.waiting))
 
     def handle(t, ev):
         now = time.time()

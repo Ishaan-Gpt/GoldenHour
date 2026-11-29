@@ -31,8 +31,13 @@ class Detector:
             return None
         r = self.riders.setdefault(rid, _Rider())
         prev, r.last = r.last, ev
-        if prev is None or ev["ts"] <= prev["ts"]:
-            return None  # first sample, or a late/duplicate one
+        if prev is not None and ev["ts"] <= prev["ts"]:
+            return None  # late or duplicate sample
+        if prev is None:
+            # First sample we have for this rider (start-up, or replay after a crash of this
+            # stage). Without history we can't see a speed drop or a tilt change, but a big
+            # impact must still count: a dying phone may send only this one sample.
+            prev = {"ts": ev["ts"] - 1, "speed_kmh": ev.get("speed_kmh", 0.0), "tilt_deg": ev.get("tilt_deg", 0.0)}
         g = float(ev.get("accel_g", 1.0))
         tilt = float(ev.get("tilt_deg", 0.0))
         speed_before = float(prev.get("speed_kmh", 0.0))

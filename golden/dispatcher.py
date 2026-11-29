@@ -18,6 +18,7 @@ from .geo import eta_min, road_km
 
 AMBULANCE_KMH = 28.0       # assumed average city speed with siren (README: assumptions)
 GOLDEN_HOUR_MIN = 60.0
+RIDER_COVER_S = 15 * 60    # one ambulance per rider per 15 min, whatever replays happen
 
 
 @dataclass
@@ -28,13 +29,25 @@ class Dispatcher:
     dispatched: set[str] = field(default_factory=set)
     waiting: dict[str, dict] = field(default_factory=dict)      # confirmed, no unit free yet
     standby_sent: set[str] = field(default_factory=set)
+    rider_active: dict[str, float] = field(default_factory=dict)  # rider_id -> dispatch time
 
-    def rebuild(self, order_log: list[dict]) -> int:
+    def rebuild(self, order_log: list[dict], incident_log: list[dict] | None = None, now: float = 0.0) -> int:
+        """Rebuild from our own output (dispatch_orders) and our input (incidents).
+
+        Confirmed incidents that never got an order (no unit was free when the stage died)
+        go back into the waiting queue, so a crash of this stage can't drop a queued patient.
+        """
         for o in order_log:
             if o.get("incident_id"):
                 self.dispatched.add(o["incident_id"])
                 if o.get("ambulance_id"):
                     self.reserved[o["ambulance_id"]] = o["incident_id"]
+                if o.get("rider_id"):
+                    self.rider_active[o["rider_id"]] = o.get("ts", 0.0)
+        for inc in incident_log or []:
+            if (inc.get("status") == "CONFIRMED" and inc["incident_id"] not in self.dispatched
+                    and now - inc.get("decided_at", 0) < RIDER_COVER_S):
+                self.waiting[inc["incident_id"]] = inc
         return len(self.dispatched)
 
     # --- inputs ---------------------------------------------------------------------
@@ -66,6 +79,14 @@ class Dispatcher:
             return []
         if inc["status"] != "CONFIRMED" or iid in self.dispatched:
             return []
+        if now - self.rider_active.get(inc["rider_id"], -1e9) < RIDER_COVER_S:
+            # Same rider, a help already on the way (e.g. a replay re-raised the fall after a
+            # restart). Never send a second ambulance; tell the crew instead.
+            self.dispatched.add(iid)
+            return [("notifications", iid, {
+                "event_id": f"{iid}:covered", "incident_id": iid, "kind": "ALREADY_COVERED", "ts": now,
+                "to": "control_room", "text": f"{inc.get('rider_name') or inc['rider_id']} already has an ambulance on the way.",
+            })]
         return self._dispatch(inc, now)
 
     def on_tick(self, now: float) -> list[tuple[str, str, dict]]:
@@ -120,6 +141,7 @@ class Dispatcher:
         budget_left = GOLDEN_HOUR_MIN - elapsed_min - eta_scene - eta_hosp
         self.dispatched.add(iid)
         self.reserved[a["ambulance_id"]] = iid
+        self.rider_active[inc["rider_id"]] = now
         self.waiting.pop(iid, None)
         order = {
             "event_id": f"{iid}:dispatch",

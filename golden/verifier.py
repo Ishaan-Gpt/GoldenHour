@@ -165,7 +165,8 @@ class Verifier:
     def _event(status: str, c: dict, now_wall: float, reason: str, no_response: bool = False) -> dict:
         score, band = severity(c, no_response)
         evidence = list(c.get("triggers", []))
-        evidence.append(f"{c.get('speed_before_kmh', 0):.0f}\N{RIGHTWARDS ARROW}{c.get('speed_after_kmh', 0):.0f} km/h")
+        if not any(t.startswith("slide") for t in evidence):
+            evidence.append(f"{c.get('speed_before_kmh', 0):.0f}\N{RIGHTWARDS ARROW}{c.get('speed_after_kmh', 0):.0f} km/h")
         evidence.append(reason)
         return {
             "event_id": f"{c['incident_id']}:{status}",
