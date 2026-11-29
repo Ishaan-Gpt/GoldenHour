@@ -101,7 +101,12 @@ class State:
                 real += 1
                 real_sent += sent
                 if sent:
-                    lat.append(self.orders[hit["incident_id"]]["impact_to_dispatch_s"])
+                    o = self.orders[hit["incident_id"]]
+                    # Pipeline latency only: an order sent >5 s after the verifier's decision waited for a free
+                    # unit (e.g. a backlog replayed after a late deploy), which is queueing, not detection speed.
+                    decided = hit.get("decided_at")
+                    if decided is None or o.get("ts", decided) - decided <= 5:
+                        lat.append(o["impact_to_dispatch_s"])
                 elif now - tr["ts"] < 40:
                     pending += 1
                     pending_real += 1
