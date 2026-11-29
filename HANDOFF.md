@@ -1,3 +1,27 @@
+# Live on Condense (29 Nov 2026, ~21:50 IST)
+
+Control room: https://app.condense.io/a9bcf9ca-0f78-47d7-88eb-595450b668db
+`scripts/selftest.py` against it: **PASS in 17.6 s** (crash -> AMB-02 at +12.9 s; pothole dismissed at +2.9 s).
+
+| Running connector | Published app (image) | Type | Note |
+|---|---|---|---|
+| Golden Hour simulator | `ghsim:v1` | Input | `SIM_AUTO=false`: only buttons trigger events |
+| Golden Hour detector | `ghdetector:v1` | Transform | |
+| Golden Hour verifier | `ghverifier:v2` | Transform | v1 was published without ENVs |
+| Golden Hour dispatch | `ghdispatcher:v2` | Transform | v1 without ENVs; old title still taken |
+| Golden Hour control room | `ghcontrol:v1` | Output | Expose HTTPs, port 8080 |
+
+Lessons from the deploy (worth keeping in `docs/DEPLOY.md`):
+- Publish "Docker Image" is a **plain name** (e.g. `ghdetector`); Condense builds the Dockerfile and uses its own registry. A URL (ghcr.io/...) leaves the connector stuck in "Loading" with "No pods found".
+- Import the ENVs **before** publishing; a version published without them crashes with "set MODE to one of ...". Fix = publish a new version.
+- Published-app names and connector titles must be unique; reuse means picking a new name.
+- The hackathon cluster only allows 2 partitions per topic, 30-minute retention. Code reads any partition count.
+- Deploy order matters: if the simulator and verifier run long before the dispatcher, a backlog of confirmed crashes takes all 6 ambulances and inflates the median on the scoreboard until retention drops it.
+- Logs viewer: raise the fetch window from 5 to 500 and press play.
+- `.github/workflows/image.yml` also builds `ghcr.io/ishaan-gpt/goldenhour:v1`. Not used by Condense; safe to delete.
+
+Leftover: published but unused apps `ghsimulator` (ghcr image) and `ghcontrolroom` (published as Input by mistake).
+
 # Front-end handoff (29 Nov 2026, ~19:00 IST)
 
 Moving from the cloud session to local mode. Deadline: tonight, 11:59 PM IST.
