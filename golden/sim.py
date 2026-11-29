@@ -244,7 +244,8 @@ class Sim:
         elif a.state == "AT_SCENE" and now >= a.state_until:
             rider = self.riders.get(a.rider_id or "")
             if rider and rider.mode in ("down", "silent"):
-                rider.mode, rider.mode_until = "picked_up", now + 90
+                # in the ambulance until it reaches the hospital (released below)
+                rider.mode, rider.mode_until = "picked_up", now + 10_000
             h = self.hospitals.get(a.hospital or "")
             if h:
                 a.state, a.target = "TO_HOSPITAL", (h["lat"], h["lon"])
@@ -257,6 +258,9 @@ class Sim:
                 if h:
                     h["trauma_beds_free"] = max(0, h["trauma_beds_free"] - 1)
                     h["_release"].append(now + 240)
+                rider = self.riders.get(a.rider_id or "")
+                if rider and rider.mode == "picked_up":
+                    rider.mode_until = now + 60  # treated, back on the road a minute later
                 a.state, a.last_incident, a.incident_id, a.target = "AVAILABLE", a.incident_id, None, None
         return [("ambulance_status", a.ambulance_id, {
             "event_id": f"{a.ambulance_id}:{int(now * 10)}", "ambulance_id": a.ambulance_id, "base": a.base,
