@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Behind a path prefix (Condense ingress) relative "api/..." needs the page URL to end in "/" */
+if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathname+"/"+location.search+location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Golden Hour</title>
 <meta name="description" content="Live control room: two-wheeler crashes verified and answered in seconds, streaming on Condense.">
