@@ -14,10 +14,13 @@ Built for **Configure 2026** (Zeliot × Bosch Mobility Platforms & Solutions). A
 | **The numbers** | Real crashes answered: **792 of 792**. Ambulances sent to a pothole, speed breaker, parked bike or OK rider: **0 of 1,411**. Impact to ambulance, median: **12 s** (by design: the rider's "I'm OK" window). |
 | **Under failure** | Three stages `kill -9`'d mid-wave on a real Kafka: **10 of 10** crashes still got exactly **one** ambulance, **0** lost, **0** doubled. |
 | **Demo video** | `[link: add after recording]` |
-| **Live control room** | `[link: your ghcontrolroom URL on Condense]` |
+| **Live control room** | https://app.condense.io/b9adb686-b4cd-49ab-99d9-d32c1e38614a/ (no login; keep the trailing slash) |
+| **For the jury** | Open the link: a live 3D Bengaluru runs on the Condense pipeline. Press **Crash**: the rider falls, the 12 s check runs, and the camera follows the dispatched ambulance along its red route (shown sped up, labelled). Press **Pothole**: it is flagged, then let go, no ambulance. **Incidents** shows each decision with its evidence and the messages sent; **Pipeline → Check every stage** sends a real crash and pothole through all five Condense apps and names each hop; **Results** shows the scoreboard. Or run `python scripts/selftest.py <link>` (PASS in ~15 s). All data is simulated. |
 | **Write-up** | [docs/WRITEUP.md](docs/WRITEUP.md) · **Deploy guide** [docs/DEPLOY.md](docs/DEPLOY.md) · **Declarations** [docs/DECLARATIONS.md](docs/DECLARATIONS.md) |
 
 ![Architecture](docs/architecture.svg)
+
+![The pipeline on the Condense canvas](docs/condense-pipeline.png)
 
 ## How it uses Condense
 
