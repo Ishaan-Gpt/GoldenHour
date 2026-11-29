@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 600" width="1800" height="600" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#000"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#000;stroke-width:2}
+      .pill{fill:#fff;stroke:#000;stroke-width:1.4}
+      .ln{fill:none;stroke:#000;stroke-width:1.6}
+      .t{font-size:16px;font-weight:700;text-anchor:middle}
+      .r{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-anchor:middle}
+      .d{font-size:11.5px;text-anchor:middle}
+      .m{font-family:Menlo, Consolas, monospace;font-size:12px;text-anchor:middle}
+      .note{font-size:12px;font-style:italic}
+    </style>
+  </defs>
+  <rect width="1800" height="600" fill="#fff"/>
+
+  <text x="15" y="38" font-size="24" font-weight="700">Golden Hour · architecture</text>
+  <text x="15" y="60" font-size="13">Two-wheeler crash → verified → ambulance, trauma centre and family, in about 12 seconds. Everything between the input and the output runs on Condense.</text>
+
+  <!-- Condense boundary -->
+  <rect x="15" y="80" width="1560" height="400" fill="none" stroke="#000" stroke-width="1.6" stroke-dasharray="8 6"/>
+  <rect x="25" y="70" width="660" height="20" fill="#fff"/>
+  <text x="32" y="85" font-size="12.5" font-weight="700" letter-spacing="1">CONDENSE WORKSPACE · managed Kafka · every topic and group starts with &lt;team&gt;_</text>
+
+  <!-- ===== top feedback lanes ===== -->
+  <!-- sim_commands: control room -> simulator -->
+  <path class="ln" d="M1490,212 V112 H75 V210" marker-end="url(#a)"/>
+  <rect class="pill" x="640" y="99" width="120" height="26" rx="13"/><text class="m" x="700" y="116">sim_commands</text>
+  <text class="note" x="772" y="104">demo buttons</text>
+  <!-- dispatch_orders feedback: orders -> simulator -->
+  <path class="ln" d="M1304,230 V152 H125 V210" marker-end="url(#a)"/>
+  <rect class="pill" x="630" y="139" width="140" height="26" rx="13"/><text class="m" x="700" y="156">dispatch_orders</text>
+  <text class="note" x="782" y="170">ambulances drive to the scene, then to the hospital</text>
+
+  <!-- ===== bottom lanes ===== -->
+  <!-- ambulance + hospital status: simulator -> dispatcher -->
+  <path class="ln" d="M100,308 V395 H1132 V310" marker-end="url(#a)"/>
+  <rect class="pill" x="430" y="382" width="270" height="26" rx="13"/><text class="m" x="565" y="399">ambulance_status · hospital_status</text>
+  <!-- rider_responses: control room -> verifier (bridge over lane 395) -->
+  <path d="M806,440 V310" stroke="#fff" stroke-width="9"/>
+  <path class="ln" d="M1476,308 V440 H806 V310" marker-end="url(#a)"/>
+  <rect class="pill" x="1060" y="427" width="140" height="26" rx="13"/><text class="m" x="1130" y="444">rider_responses</text>
+  <text class="note" x="1210" y="470">"I'm OK" / "Send help" from the rider's phone</text>
+  <!-- telemetry to verifier -->
+  <path class="ln" d="M272,275 V350 H770 V310" marker-end="url(#a)"/>
+  <text class="note" x="330" y="343">rider_telemetry after the impact: still down? riding on? gone silent?</text>
+
+  <!-- ===== main row ===== -->
+  <!-- arrows -->
+  <path class="ln" d="M175,260 H206" marker-end="url(#a)"/>
+  <path class="ln" d="M338,260 H367" marker-end="url(#a)"/>
+  <path class="ln" d="M519,260 H544" marker-end="url(#a)"/>
+  <path class="ln" d="M686,260 H711" marker-end="url(#a)"/>
+  <path class="ln" d="M863,260 H894" marker-end="url(#a)"/>
+  <path class="ln" d="M1026,260 H1055" marker-end="url(#a)"/>
+  <path class="ln" d="M1207,243 H1236" marker-end="url(#a)"/>
+  <path class="ln" d="M1207,279 H1236" marker-end="url(#a)"/>
+  <path class="ln" d="M1372,243 H1399" marker-end="url(#a)"/>
+  <path class="ln" d="M1372,279 H1399" marker-end="url(#a)"/>
+
+  <!-- stages -->
+  <rect class="box" x="25" y="212" width="150" height="96" rx="6"/>
+  <text class="r" x="100" y="232">INPUT CONNECTOR</text><text class="t" x="100" y="254">City simulator</text>
+  <text class="d" x="100" y="274">24 riders · 6 ambulances</text><text class="d" x="100" y="290">5 trauma centres</text>
+
+  <rect class="pill" x="208" y="245" width="128" height="30" rx="15"/><text class="m" x="272" y="265">rider_telemetry</text>
+
+  <rect class="box" x="369" y="212" width="150" height="96" rx="6"/>
+  <text class="r" x="444" y="232">TRANSFORM 1</text><text class="t" x="444" y="254">Impact detector</text>
+  <text class="d" x="444" y="274">≥ 3 g, bike down ≥ 60°,</text><text class="d" x="444" y="290">or slide (−15 km/h)</text>
+
+  <rect class="pill" x="546" y="245" width="140" height="30" rx="15"/><text class="m" x="616" y="265">impact_candidates</text>
+
+  <rect class="box" x="713" y="212" width="150" height="96" rx="6"/>
+  <text class="r" x="788" y="232">TRANSFORM 2</text><text class="t" x="788" y="254">Crash verifier</text>
+  <text class="d" x="788" y="274">12 s check: riding on?</text><text class="d" x="788" y="290">phone silent? "I'm OK"?</text>
+
+  <rect class="pill" x="896" y="245" width="128" height="30" rx="15"/><text class="m" x="960" y="265">incidents</text>
+
+  <rect class="box" x="1057" y="212" width="150" height="96" rx="6"/>
+  <text class="r" x="1132" y="232">TRANSFORM 3</text><text class="t" x="1132" y="254">Dispatcher</text>
+  <text class="d" x="1132" y="274">nearest free ambulance,</text><text class="d" x="1132" y="290">right trauma bed, once</text>
+
+  <rect class="pill" x="1238" y="230" width="132" height="26" rx="13"/><text class="m" x="1304" y="247">dispatch_orders</text>
+  <rect class="pill" x="1238" y="266" width="132" height="26" rx="13"/><text class="m" x="1304" y="283">notifications</text>
+
+  <rect class="box" x="1401" y="212" width="150" height="96" rx="6"/>
+  <text class="r" x="1476" y="232">OUTPUT + HTTP</text><text class="t" x="1476" y="254">Control room</text>
+  <text class="d" x="1476" y="274">live map, scoreboard,</text><text class="d" x="1476" y="290">rider phone</text>
+
+  <!-- outside Condense -->
+  <path class="ln" d="M1551,260 H1616" marker-end="url(#a)" stroke-dasharray="5 4"/>
+  <text class="d" x="1597" y="248">HTTPS</text>
+  <rect class="box" x="1620" y="212" width="160" height="96" rx="6"/>
+  <text class="r" x="1700" y="232">OUTSIDE CONDENSE</text><text class="t" x="1700" y="254">Browser</text>
+  <text class="d" x="1700" y="274">operator and judges</text><text class="d" x="1700" y="290">polls /api/state each 1 s</text>
+
+  <!-- legend -->
+  <rect class="box" x="15" y="510" width="34" height="22" rx="4"/><text x="58" y="526" font-size="12.5">Condense application: one repo and one Dockerfile, published 5 times; the MODE variable picks the role</text>
+  <rect class="pill" x="15" y="545" width="34" height="20" rx="10"/><text x="58" y="560" font-size="12.5">Kafka topic (10 in total). Delivery is at-least-once; stages rebuild their state from their own topics after a restart.</text>
+  <text x="1100" y="526" font-size="12.5">All riders, ambulances, hospitals and messages are simulated.</text>
+  <text x="1100" y="560" font-size="12.5">No real vehicle, service or person is contacted.</text>
+</svg>
