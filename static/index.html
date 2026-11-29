@@ -6,12 +6,13 @@
 if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathname+"/"+location.search+location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Golden Hour</title>
-<meta name="description" content="Live control room: two-wheeler crashes verified and answered in seconds, streaming on Condense.">
+<meta name="description" content="A two-wheeler crash, verified and turned into an ambulance, a trauma centre and a family message in about 12 seconds, streaming live on Condense.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
 <style>
 /* Concept: Bengaluru after dark, under sodium lamps. Time is the patient.
    Two majors (asphalt, night ink) + one accent (sodium amber = the golden hour).
@@ -24,13 +25,117 @@ if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathna
   --display:"Archivo",ui-sans-serif,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--asphalt);color:var(--text);font:14px/1.4 var(--display);font-stretch:100%;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--asphalt);color:var(--text);font:14px/1.4 var(--display);font-stretch:100%;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
-.app{display:grid;grid-template-columns:1fr 420px;grid-template-rows:64px 1fr 84px;height:100vh}
+a{color:inherit}
+body[data-route="landing"] .app{display:none}
+body[data-route="live"] .landing{display:none}
+body[data-route="live"]{overflow:hidden}
+.view-in{animation:viewin .7s var(--ease) both}
+@keyframes viewin{from{opacity:0}to{opacity:1}}
 
-/* top bar */
+/* ================= landing ================= */
+.landing{position:relative;overflow-x:clip}
+.lnav{position:fixed;z-index:50;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:18px clamp(16px,4vw,48px);background:linear-gradient(#0E0F11f0,#0E0F1100)}
+.lnav .word{font-size:22px}
+.lnav .go{margin-left:auto}
+.cta{display:inline-flex;align-items:center;gap:10px;background:var(--amber);color:#1A1207;border:0;border-radius:999px;padding:13px 20px 13px 22px;font-weight:700;font-size:15px;text-decoration:none;cursor:pointer;transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
+.cta:hover{transform:translateY(-2px);box-shadow:0 10px 40px #F2A93B40}
+.cta svg{transition:transform .5s var(--ease)}.cta:hover svg{transform:translateX(3px)}
+.cta.small{padding:9px 14px 9px 16px;font-size:13px}
+.ghost{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:12px 18px;font-weight:600;font-size:14.5px;transition:border-color .4s var(--ease)}
+.ghost:hover{border-color:var(--amber)}
+.hero{position:relative;min-height:100svh;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:4vw;padding:110px clamp(16px,5vw,72px) 80px}
+.hero .loops{position:absolute;z-index:0;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.hero .loops path{fill:none;stroke:var(--amber);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #F2A93B)}
+.hero .loops circle{fill:var(--lamp)}
+.hero:after{content:"";position:absolute;z-index:0;inset:0;pointer-events:none;background:radial-gradient(ellipse at 30% 50%,#0E0F11ee 0,#0E0F1199 40%,#0E0F1100 75%),linear-gradient(#0E0F1100 70%,var(--asphalt))}
+.hero>*{position:relative;z-index:1}
+.hero h1{margin:0;font-weight:800;font-stretch:62%;font-size:clamp(54px,8.6vw,138px);line-height:.9;letter-spacing:-.005em}
+.hero h1 span{display:block;color:var(--amber)}
+.hero p{max-width:54ch;color:#CFC9BF;font-size:clamp(16px,1.35vw,19px);line-height:1.55;margin:26px 0 34px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.honest{margin-top:22px;color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+.bigdial{justify-self:center;position:relative;width:min(400px,34vw);aspect-ratio:1}
+.bigdial svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.bigdial .arc{filter:drop-shadow(0 0 10px #F2A93Baa)}
+.bigdial .t{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.bigdial .t b{font-weight:800;font-stretch:62%;font-size:clamp(56px,7vw,112px);line-height:.9;font-variant-numeric:tabular-nums;color:var(--amber)}
+.bigdial .t small{color:var(--muted);font-size:13px;margin-top:10px;max-width:22ch;justify-self:center}
+.scrollcue{position:absolute;z-index:1;left:50%;bottom:22px;width:1px;height:46px;background:linear-gradient(var(--amber),#F2A93B00);animation:cue 2.4s var(--ease) infinite}
+@keyframes cue{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+.strip{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--ink)}
+.strip>div{padding:22px clamp(16px,2.4vw,32px);border-right:1px solid var(--line)}
+.strip>div:last-child{border-right:0}
+.strip b{display:block;font-weight:800;font-stretch:62%;font-size:clamp(36px,3.6vw,54px);line-height:1;font-variant-numeric:tabular-nums}
+.strip small{color:var(--muted);font-size:13px}
+.striphead{display:flex;align-items:center;gap:10px;padding:0 clamp(16px,5vw,72px) 12px;color:var(--muted);font-size:13px}
+
+.sec{padding:clamp(90px,12vw,170px) clamp(16px,5vw,72px) 0;max-width:1360px;margin:0 auto}
+.sec h2{margin:0;font-weight:800;font-stretch:70%;font-size:clamp(38px,5vw,76px);line-height:.95;max-width:16ch}
+.sec h2 span{color:var(--amber)}
+.sec .lede{color:#CFC9BF;font-size:clamp(15px,1.2vw,18px);line-height:1.6;max-width:58ch;margin:20px 0 0}
+.tl{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:64px;padding-top:40px}
+.tl:before{content:"";position:absolute;left:0;right:0;top:9px;height:1px;background:var(--line2)}
+.tl .fill{position:absolute;left:0;top:9px;height:1px;width:100%;background:var(--amber);box-shadow:0 0 10px var(--amber);transform:scaleX(0);transform-origin:left;transition:transform 2.6s var(--ease) .2s}
+.tl.in .fill{transform:none}
+.stop{position:relative}
+.stop:before{content:"";position:absolute;top:-38px;left:0;width:14px;height:14px;border-radius:50%;background:var(--asphalt);border:2px solid var(--line2);transition:border-color .5s var(--ease),box-shadow .5s var(--ease)}
+.tl.in .stop:before{border-color:var(--amber);box-shadow:0 0 12px var(--amber)}
+.tl.in .stop:nth-child(3):before{transition-delay:.7s}.tl.in .stop:nth-child(4):before{transition-delay:1.4s}.tl.in .stop:nth-child(5):before{transition-delay:2.1s}
+.stop .when{font-family:var(--mono);color:var(--amber);font-size:14px}
+.stop h3{margin:10px 0 8px;font-size:22px;font-stretch:85%;font-weight:750;line-height:1.1}
+.stop p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.55}
+.stop code{display:block;margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.stop .sms{margin-top:12px;border:1px solid var(--line2);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;color:#CFC9BF;background:var(--ink)}
+
+.proof{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,64px);margin-top:56px}
+.proof .n{font-weight:800;font-stretch:62%;font-size:clamp(84px,11vw,180px);line-height:.85;font-variant-numeric:tabular-nums}
+.proof .n.gold{color:var(--amber)}
+.proof p{margin:14px 0 0;color:#CFC9BF;font-size:16px;line-height:1.5;max-width:34ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px}
+.chips span{border:1px solid var(--line2);border-radius:999px;padding:8px 14px;color:#CFC9BF;font-size:13.5px}
+.chips span i{font-style:normal;color:var(--calm);margin-right:6px;font-family:var(--mono);font-size:12px}
+.foot{color:var(--faint);font-family:var(--mono);font-size:12px;margin-top:28px;max-width:80ch;line-height:1.6}
+
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);margin-top:60px;position:relative}
+.pipe:before{content:"";position:absolute;left:10%;right:10%;top:23px;height:1px;background:linear-gradient(90deg,var(--line2),var(--amber),var(--line2))}
+.pipe>div{position:relative;text-align:center;padding:0 8px}
+.pipe .d{width:16px;height:16px;border-radius:50%;margin:16px auto 18px;background:var(--asphalt);border:2px solid var(--amber);box-shadow:0 0 14px #F2A93B88}
+.pipe b{display:block;font-size:17px;font-stretch:85%}
+.pipe small{display:block;color:var(--muted);font-size:13px;margin-top:6px;line-height:1.45}
+.pipe code{display:block;margin-top:12px;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.pipe code em{font-style:normal;color:var(--amber)}
+
+.final{text-align:center;padding:clamp(110px,14vw,200px) 16px clamp(80px,10vw,140px)}
+.final h2{margin:0 auto;font-weight:800;font-stretch:62%;font-size:clamp(52px,8vw,128px);line-height:.9;max-width:12ch}
+.final p{color:var(--muted);max-width:56ch;margin:22px auto 34px;font-size:15.5px;line-height:1.55}
+.sign{border-top:1px solid var(--line);padding:22px clamp(16px,5vw,72px);color:var(--faint);font-size:12.5px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+
+.rv{opacity:0;transform:translateY(22px);transition:opacity 1.1s var(--ease),transform 1.1s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;padding-top:96px;gap:44px}
+  .bigdial{width:min(300px,70vw);justify-self:start}
+  .strip{grid-template-columns:1fr 1fr}.strip>div:nth-child(2){border-right:0}.strip>div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .tl{grid-template-columns:1fr;gap:38px;padding-top:0;padding-left:34px;margin-top:48px}
+  .tl:before,.tl .fill{left:6px;right:auto;top:0;bottom:0;width:1px;height:auto}
+  .tl .fill{transform:scaleY(0);transform-origin:top}.tl.in .fill{transform:none}
+  .stop:before{top:4px;left:-34px}
+  .proof{grid-template-columns:1fr}
+  .pipe{grid-template-columns:1fr;gap:26px;text-align:left}
+  .pipe:before{left:7px;right:auto;top:0;bottom:0;width:1px;height:auto;background:linear-gradient(var(--line2),var(--amber),var(--line2))}
+  .pipe>div{text-align:left;padding-left:36px}
+  .pipe .d{position:absolute;left:0;top:2px;margin:0}
+  .lnav .word{font-size:19px}
+}
+
+/* ================= live page ================= */
+.app{display:grid;grid-template-columns:1fr 420px;grid-template-rows:64px 1fr 84px;height:100vh}
 .top{grid-column:1/3;display:flex;align-items:center;gap:22px;padding:0 22px;border-bottom:1px solid var(--line);background:var(--asphalt)}
-.mark{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{display:flex;align-items:center;gap:12px;min-width:0;text-decoration:none}
 .mark svg{display:block;flex:none}
 .word{font-weight:800;font-stretch:70%;font-size:24px;letter-spacing:.02em;white-space:nowrap}
 .tag{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -38,20 +143,20 @@ button{font:inherit;color:inherit}
 .top .right>*{white-space:nowrap}
 @media (max-width:1240px){.tag{display:none}}
 .live{display:flex;align-items:center;gap:8px}
-.lamp{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.lamp{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber);flex:none}
 .lamp.off{background:var(--faint);box-shadow:none}
 .btn{border:1px solid var(--line2);background:var(--ink);padding:8px 13px;border-radius:999px;cursor:pointer;font-weight:600;font-size:13px;transition:border-color .3s var(--ease),background .3s var(--ease)}
 .btn:hover{border-color:var(--amber)}
 .btn:active{transform:translateY(1px)}
 .clock{font-family:var(--mono);font-size:13px;color:var(--text)}
 
-/* map */
-#map{grid-column:1;grid-row:2;position:relative;background:var(--asphalt)}
+#map{grid-column:1;grid-row:2;position:relative;background:var(--asphalt);overflow:hidden}
 .leaflet-container{background:var(--asphalt);font-family:var(--display)}
 .nighttiles{filter:invert(1) hue-rotate(180deg) brightness(.52) contrast(.95) saturate(.15) sepia(.18)}
 .leaflet-control-attribution{background:#0E0F11cc!important;color:var(--faint)!important}
 .leaflet-control-attribution a{color:var(--muted)!important}
 .leaflet-bar a{background:var(--ink)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-top.leaflet-right{top:50px}
 .leaflet-tooltip{background:var(--ink);color:var(--text);border:1px solid var(--line2);box-shadow:none;font-size:12px}
 .leaflet-tooltip:before{display:none}
 .rider{width:7px;height:7px;border-radius:50%;background:var(--lamp);box-shadow:0 0 6px #F5E6C899}
@@ -65,12 +170,32 @@ button{font:inherit;color:inherit}
 @keyframes golden{0%{transform:scale(.2);opacity:1}100%{transform:scale(7);opacity:0}}
 .unit svg,.hosp svg{display:block;filter:drop-shadow(0 1px 2px #000)}
 
+/* 3D city sits over the Leaflet map; Leaflet stays underneath as the 2D mode and the fallback */
+#city{position:absolute;inset:0;z-index:450;display:none;background:var(--asphalt)}
+body[data-mode="3d"] #city{display:block}
+body[data-mode="3d"] .leaflet-control-container{display:none}
+#city canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#city canvas:active{cursor:grabbing}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tg{position:absolute;left:0;top:0;will-change:transform;transition:opacity .3s}
+.tg>div{transform:translate(-50%,-100%);white-space:nowrap;text-align:center}
+.tg.h>div{font-size:11.5px;color:var(--calm);background:#0E0F11cc;border:1px solid #9FB7A644;border-radius:8px;padding:3px 8px}
+.tg.u>div{font-family:var(--mono);font-size:10.5px;color:var(--amber);padding-bottom:6px}
+.tg.i>div{padding-bottom:10px}
+.tg.i b{display:block;font-weight:800;font-stretch:62%;font-size:34px;line-height:.9;color:var(--amber);font-variant-numeric:tabular-nums;text-shadow:0 0 18px #F2A93B88}
+.tg.i span{display:inline-block;margin-top:4px;font-size:12px;color:var(--text);background:#0E0F11d9;border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
+.tg.i.CONFIRMED span{border-color:#E5484D88}
+.tg.i.SUSPECTED span{border-color:#F2A93B88;color:var(--amber)}
+.modes{position:absolute;z-index:560;right:16px;top:14px;display:flex;background:#0E0F11e6;border:1px solid var(--line2);border-radius:999px;padding:3px}
+.modes button{border:0;background:none;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--muted);transition:background .3s var(--ease),color .3s var(--ease)}
+body[data-mode="3d"] .modes [data-m="3d"],body[data-mode="2d"] .modes [data-m="2d"]{background:var(--ink2);color:var(--text)}
+.modes.gone{display:none}
+
 .sim{position:absolute;z-index:500;left:16px;bottom:16px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:600px}
 .sim span{color:var(--muted);font-size:12px;margin-right:4px}
 .sim .btn{background:#16181Ce6;padding:7px 11px;font-size:12.5px}
 .note-sim{position:absolute;z-index:500;left:16px;top:14px;color:var(--muted);font-size:12px;background:#0E0F11cc;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
 
-/* rider phone */
 .phone{position:absolute;z-index:600;right:18px;bottom:18px;width:236px;background:#09090B;border:1px solid var(--line2);border-radius:28px;padding:14px 16px 16px;box-shadow:0 30px 60px #000c;
   transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .5s var(--ease),opacity .5s var(--ease)}
 .phone.on{transform:none;opacity:1;pointer-events:auto}
@@ -83,7 +208,6 @@ button{font:inherit;color:inherit}
 .phone .two button{border-radius:14px;padding:10px 0;border:1px solid var(--line2);background:var(--ink);cursor:pointer;font-weight:700}
 .phone .two .help{border-color:#E5484D66;color:#FFB4B6}
 
-/* side panel */
 aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(--ink);display:flex;flex-direction:column;min-height:0}
 .score{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
 .score div{padding:14px 18px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -99,7 +223,6 @@ aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(
 .empty{padding:28px 8px;color:var(--muted);text-align:center;font-size:13.5px}
 .empty b{display:block;color:var(--text);font-size:18px;font-stretch:85%;margin-bottom:4px}
 .card{display:grid;grid-template-columns:58px 1fr;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:var(--asphalt)}
-/* the list is re-rendered every poll, so only items seen for the first time play the entrance */
 .card.fresh,.rc.fresh{animation:enter .6s var(--ease) both}
 @keyframes enter{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
 .card.DISMISSED{opacity:.55}
@@ -121,7 +244,6 @@ aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(
 .rc .k{color:var(--muted);font-size:11.5px}
 .rc.HOSPITAL_PREALERT .k{color:var(--calm)}.rc.FAMILY_SMS .k{color:var(--lamp)}.rc.AMBULANCE_DISPATCH .k{color:#FF9EA1}.rc.AMBULANCE_STANDBY .k{color:var(--amber)}
 
-/* pipeline rail */
 .rail{grid-column:1/3;grid-row:3;border-top:1px solid var(--line);background:var(--asphalt);position:relative;display:flex;align-items:center;padding:0 22px;gap:0}
 .rail .track{position:absolute;left:60px;right:60px;top:50%;height:1px;background:linear-gradient(90deg,var(--line2),var(--amber-dim),var(--line2))}
 .node{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -131,7 +253,6 @@ aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(
 .node code{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
 .bead{position:absolute;z-index:2;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--amber);box-shadow:0 0 14px var(--amber);opacity:0;transition:left .9s var(--ease),opacity .3s}
 
-/* self-test drawer */
 .drawer{position:fixed;z-index:900;inset:0 0 0 auto;width:min(560px,100vw);background:var(--ink);border-left:1px solid var(--line2);transform:translateX(100%);transition:transform .5s var(--ease);display:flex;flex-direction:column}
 .drawer.on{transform:none}
 .drawer header{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
@@ -149,33 +270,96 @@ aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(
 .chk small{display:block;color:var(--muted);font-size:12px}
 .streams{margin-top:8px;font-size:12.5px;color:var(--muted)}
 
-/* intro: the streetlights come on */
-.intro{position:fixed;z-index:1000;inset:0;background:var(--asphalt);display:grid;place-items:center;transition:opacity .9s var(--ease)}
-.intro.out{opacity:0;pointer-events:none}
-.intro svg{position:absolute;inset:0;width:100%;height:100%}
-.intro path{fill:none;stroke:var(--amber);stroke-width:1.4;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 4px #F2A93B)}
-.intro h1{position:relative;margin:0;text-align:center;font-weight:800;font-stretch:62%;font-size:clamp(48px,9vw,128px);line-height:.9;letter-spacing:.01em;opacity:0;transform:translateY(10px);filter:blur(6px);transition:all 1.1s var(--ease) .9s}
-.intro h1 span{display:block;font-weight:400;font-stretch:100%;font-size:clamp(15px,1.6vw,20px);color:var(--muted);margin-top:14px;letter-spacing:0}
-.intro.lit h1{opacity:1;transform:none;filter:none}
-
-@media (max-width:980px){.app{grid-template-columns:1fr;grid-template-rows:56px 56vh auto 84px;height:auto;min-height:100vh}aside{grid-column:1;grid-row:3}.rail{grid-row:4;padding:0 8px}
+@media (max-width:980px){.app{grid-template-columns:1fr;grid-template-rows:56px 58vh auto 84px;height:auto;min-height:100vh}aside{grid-column:1;grid-row:3}.rail{grid-row:4;padding:0 8px}
+  body[data-route="live"]{overflow:auto}
   .top{padding:0 14px;gap:10px}.tag,#fleet,.clock{display:none}.word{font-size:20px}.top .right{gap:10px}.btn{padding:7px 10px}
   .sim{left:0;right:0;bottom:10px;max-width:none;flex-wrap:nowrap;overflow-x:auto;padding:0 12px}.sim span{display:none}.sim .btn{flex:none}
+  .note-sim{max-width:calc(100% - 170px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .node code{display:none}.node b{font-size:11px;text-align:center}.phone{right:10px;bottom:58px;width:210px}.list{max-height:60vh}}
-@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
 </head>
-<body>
-<div class="intro" id="intro"><svg id="introsvg" preserveAspectRatio="xMidYMid meet"></svg>
-  <h1>GOLDEN HOUR<span id="introline">24 riders on the road tonight</span></h1></div>
+<body data-route="landing" data-mode="2d">
 
-<div class="app">
+<!-- ================= landing: #/ ================= -->
+<main class="landing" id="landing">
+  <nav class="lnav">
+    <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="#2A2E36" stroke-width="3"/><circle cx="15" cy="15" r="12" fill="none" stroke="#F2A93B" stroke-width="3" stroke-linecap="round" stroke-dasharray="56 76" transform="rotate(-90 15 15)"/><circle cx="15" cy="15" r="3" fill="#F2A93B"/></svg>
+    <span class="word">GOLDEN HOUR</span>
+    <a class="cta small go" href="#/live">Open the live city <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h9M7.5 3.5 11 7l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </nav>
+
+  <section class="hero">
+    <svg class="loops" id="loops" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div>
+      <h1>A rider goes down.<span>Help is moving in twelve seconds.</span></h1>
+      <p>Golden Hour feels the fall, makes sure it is real, and then sends the nearest ambulance, warns a trauma centre with a free bed and tells the family, all in about twelve seconds. Every step streams live through five apps on Condense.</p>
+      <div class="acts">
+        <a class="cta" href="#/live">Open the live city <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h9M7.5 3.5 11 7l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="ghost" href="#how" data-scroll="how">See how it decides</a>
+      </div>
+      <div class="honest">Simulated city: <span id="l-riders">24</span> riders on six Bengaluru loops, 6 ambulances, 5 sample trauma centres.</div>
+    </div>
+    <div class="bigdial" aria-hidden="true">
+      <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="#2A2E36" stroke-width="6"/>
+        <circle class="arc" id="bigarc" cx="100" cy="100" r="88" fill="none" stroke="#F2A93B" stroke-width="6" stroke-linecap="round" stroke-dasharray="553 553"/>
+        <g id="ticks"></g></svg>
+      <div class="t"><b id="bigt">60:00</b><small>The golden hour. Every crash starts this clock.</small></div>
+    </div>
+    <span class="scrollcue" aria-hidden="true"></span>
+  </section>
+
+  <div class="striphead"><span class="lamp off" id="l-lamp"></span><span id="l-live">Connecting to the simulated city on Condense</span></div>
+  <div class="strip">
+    <div><b id="l-on">–</b><small>riders on the road right now</small></div>
+    <div><b id="l-free">–</b><small>ambulances free</small></div>
+    <div><b id="l-read">–</b><small>readings streamed through Kafka</small></div>
+    <div><b id="l-ans" style="color:var(--amber)">–</b><small>crashes answered tonight</small></div>
+  </div>
+
+  <section class="sec" id="how">
+    <h2 class="rv">Twelve seconds, <span>three decisions.</span></h2>
+    <p class="lede rv">Most two-wheeler crashes at night have no one around to call for help. Golden Hour does not wait for a bystander, and it does not send an ambulance to every pothole either.</p>
+    <div class="tl rv" id="tl"><span class="fill"></span>
+      <div class="stop"><div class="when">+0 s</div><h3>The bike goes down</h3><p>A hit of 3 g or more, the bike tipping past 60 degrees, or a sliding stop. The detector casts a wide net on purpose.</p><code>impact detector · impact_candidates</code></div>
+      <div class="stop"><div class="when">+0 to 12 s</div><h3>"Are you OK?"</h3><p>The rider's phone asks, and the verifier watches the next twelve seconds. Still down, a dead phone or "Send help" confirms the crash.</p><code>crash verifier · incidents</code></div>
+      <div class="stop"><div class="when">+12 s</div><h3>The nearest free ambulance goes</h3><p>The dispatcher picks the closest free unit, never two for one rider, and a trauma centre with a bed at the right level.</p><code>dispatcher · dispatch_orders</code></div>
+      <div class="stop"><div class="when">+12 s</div><h3>The family hears</h3><div class="sms">Arjun has had a fall on his ride. An ambulance is on the way to him now.</div><code>control room · notifications</code></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="rv">It also knows when <span>to stand down.</span></h2>
+    <div class="proof">
+      <div class="rv"><div class="n gold">792/792</div><p>real crashes answered with an ambulance, a hospital and a family message.</p></div>
+      <div class="rv"><div class="n">0/1,411</div><p>ambulances sent to a pothole, a speed breaker, a parked bike or a rider who said "I'm OK".</p></div>
+    </div>
+    <div class="chips rv"><span><i>let go</i>Pothole</span><span><i>let go</i>Speed breaker</span><span><i>let go</i>Parked bike knocked over</span><span><i>let go</i>Small fall, rider taps "I'm OK"</span></div>
+    <p class="foot rv">Offline benchmark: 12 simulated hours, 1.04 million readings, 3 seeds. Median impact to ambulance is 12 s, the length of the "I'm OK" window. In a chaos test that killed the verifier, dispatcher and detector mid-wave, 10 of 10 crashes still got exactly one ambulance each.</p>
+  </section>
+
+  <section class="sec">
+    <h2 class="rv">Five apps, <span>one stream.</span></h2>
+    <p class="lede rv">One Git repository builds five Condense applications that talk only through managed Kafka topics. Each stage rebuilds its state from its own topics after a restart, so a redeploy never loses a patient or doubles an ambulance.</p>
+    <div class="pipe rv" id="lpipe"></div>
+  </section>
+
+  <section class="final">
+    <h2 class="rv">Crash a bike. <span style="color:var(--amber)">Watch the city answer.</span></h2>
+    <p class="rv">The live city is a simulation running on Condense right now. Press Crash and follow the rider's phone, the golden-hour dial, the ambulance and the messages as they happen.</p>
+    <a class="cta rv" href="#/live">Open the live city <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h9M7.5 3.5 11 7l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </section>
+  <div class="sign"><span>Golden Hour · Configure 2026, Zeliot Condense x Bosch MPS</span><span>All riders, ambulances, hospitals and messages are simulated.</span></div>
+</main>
+
+<!-- ================= live city: #/live ================= -->
+<div class="app" id="live">
   <div class="top">
-    <div class="mark">
+    <a class="mark" href="#/" title="Back to the story">
       <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="#2A2E36" stroke-width="3"/><circle cx="15" cy="15" r="12" fill="none" stroke="#F2A93B" stroke-width="3" stroke-linecap="round" stroke-dasharray="56 76" transform="rotate(-90 15 15)"/><circle cx="15" cy="15" r="3" fill="#F2A93B"/></svg>
       <div class="word">GOLDEN HOUR</div>
       <div class="tag">Two-wheeler crashes, verified and answered in seconds · streaming on Condense</div>
-    </div>
+    </a>
     <div class="right">
       <span class="live"><span class="lamp off" id="lamp"></span><span id="livetxt">connecting</span></span>
       <span id="fleet"></span>
@@ -185,7 +369,9 @@ aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(
   </div>
 
   <div id="map">
+    <div id="city"><div id="tags"></div></div>
     <div class="note-sim">Simulated city · ambulances drive at <span id="scale">10</span>× speed</div>
+    <div class="modes" id="modes"><button data-m="3d">3D city</button><button data-m="2d">2D map</button></div>
     <div class="sim"><span>Simulate</span>
       <button class="btn" data-k="crash">Crash</button><button class="btn" data-k="slide">Slide</button>
       <button class="btn" data-k="crash_silent">Crash, phone dies</button><button class="btn" data-k="pothole">Pothole</button>
@@ -224,13 +410,41 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
 const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- shared hand-off to the 3D module ---------- */
+window.GH={world:null,state:null,ready:false,fail(){ $("modes").classList.add("gone"); setMode("2d"); }};
+const canGL=(()=>{try{const c=document.createElement("canvas");return !!(c.getContext("webgl2")||c.getContext("webgl"))}catch(e){return false}})();
+let mode=canGL?(store.get("gh-mode")||(innerWidth>=700?"3d":"2d")):"2d";
+if(!canGL) $("modes").classList.add("gone");
+function setMode(m){ mode=m; document.body.dataset.mode=m; store.set("gh-mode",m);
+  if(m==="2d") setTimeout(()=>map.invalidateSize(),0);
+  dispatchEvent(new Event("gh:view")); }
+document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+// if three.js never arrives (CDN down, slow network) the live page stays on the 2D map
+setTimeout(()=>{ if(!GH.ready&&mode==="3d") GH.fail(); },12000);
+
+/* ---------- routing: #/ is the story, #/live is the city ---------- */
+function route(){
+  const live=location.hash.startsWith("#/live"), r=live?"live":"landing";
+  if(document.body.dataset.route===r&&document.body.dataset.booted) return;
+  document.body.dataset.route=r; document.body.dataset.booted=1;
+  const v=live?$("live"):$("landing"); v.classList.remove("view-in"); void v.offsetWidth; v.classList.add("view-in");
+  scrollTo(0,0);
+  if(live){ document.body.dataset.mode=mode; setTimeout(()=>{map.invalidateSize(); fitMap();},0); }
+  dispatchEvent(new Event("gh:view"));
+}
+addEventListener("hashchange",route);
+document.querySelectorAll("[data-scroll]").forEach(a=>a.onclick=e=>{e.preventDefault();$(a.dataset.scroll).scrollIntoView({behavior:reduced?"auto":"smooth"});});
 
 /* ---------- pipeline rail ---------- */
-const STAGES=[["Simulator","rider_telemetry"],["Impact detector","impact_candidates"],["Crash verifier","incidents"],["Dispatcher","dispatch_orders"],["Control room","notifications"]];
+const STAGES=[["Simulator","rider_telemetry","24 riders, 6 ambulances, 5 hospitals"],["Impact detector","impact_candidates","casts a wide net on every reading"],["Crash verifier","incidents","watches 12 s, writes down why"],["Dispatcher","dispatch_orders","nearest free unit, right trauma level"],["Control room","notifications","this page, served by Condense"]];
 $("rail").insertAdjacentHTML("beforeend",STAGES.map((s,i)=>`<div class="node" data-i="${i}" data-t="${s[1]}"><span class="dot"></span><b>${s[0]}</b><code data-c="${s[1]}">${s[1]} · 0</code></div>`).join(""));
+$("lpipe").innerHTML=STAGES.map(s=>`<div><span class="d"></span><b>${s[0]}</b><small>${s[2]}</small><code><span>${s[1]}</span> · <em data-lc="${s[1]}">0</em></code></div>`).join("");
 const nodes=[...document.querySelectorAll(".node")];
 function beadRun(from,to){
   const bead=$("bead"), rail=$("rail").getBoundingClientRect();
+  if(!rail.width) return;
   const x=i=>{const r=nodes[i].querySelector(".dot").getBoundingClientRect();return r.left+r.width/2-rail.left};
   bead.style.transition="none";bead.style.left=x(from)+"px";bead.style.opacity=1;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{bead.style.transition="";bead.style.left=x(to)+"px";
@@ -238,10 +452,12 @@ function beadRun(from,to){
     setTimeout(()=>bead.style.opacity=0,1100);}));
 }
 
-/* ---------- map ---------- */
+/* ---------- 2D map (Leaflet): the toggle and the fallback ---------- */
 const map=L.map("map",{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([12.955,77.625],12.25);
 L.control.zoom({position:"topright"}).addTo(map);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"nighttiles",attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+let routeBounds=null;
+function fitMap(){ if(routeBounds&&map.getSize().x>0) map.fitBounds(routeBounds,{padding:[30,30]}); }
 const div=(html,size)=>L.divIcon({html,className:"",iconSize:[size,size],iconAnchor:[size/2,size/2]});
 const ICON={
   unit:s=>`<div class="unit"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5" fill="#ECE7DF" stroke="${s==="AVAILABLE"?"#9FB7A6":s==="TO_HOSPITAL"?"#F5E6C8":"#F2A93B"}" stroke-width="2"/><path d="M12 8.6v6.8M8.6 12h6.8" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/></svg></div>`,
@@ -252,27 +468,42 @@ let world=null, phoneFor=null, seenStatus={}, seenOrders={};
 const shownCards=new Set(), shownMsgs=new Set();
 const fresh=(set,key)=>{if(set.has(key))return "";set.add(key);return " fresh"};
 
-fetch("api/world").then(r=>r.json()).then(w=>{world=w;$("scale").textContent=w.ambulance_time_scale;
-  $("introline").textContent=`${w.riders} riders on the road tonight`;
+fetch("api/world").then(r=>r.json()).then(w=>{world=w;GH.world=w;$("scale").textContent=w.ambulance_time_scale;
+  $("l-riders").textContent=w.riders;
   w.routes.forEach(r=>L.polyline(r,{color:"#F2A93B",weight:1.2,opacity:.22,interactive:false}).addTo(map));
-  intro(w.routes);}).catch(()=>intro([]));
+  routeBounds=L.latLngBounds(w.routes.flat()); if(document.body.dataset.route==="live") fitMap();
+  heroLoops(w.routes); dispatchEvent(new Event("gh:world"));}).catch(()=>{});
 
-/* ---------- intro: streetlights switch on along the routes, once per session ---------- */
-function intro(routes){
-  const el=$("intro");
-  if(store.get("gh-intro")||matchMedia("(prefers-reduced-motion: reduce)").matches||!routes.length){el.remove();return}
-  store.set("gh-intro","1");
+/* ---------- landing: the six loops light up like streetlights ---------- */
+function heroLoops(routes){
+  const svg=$("loops"); if(!routes.length) return;
   const pts=routes.flat(), lats=pts.map(p=>p[0]), lons=pts.map(p=>p[1]);
   const [a,b,c,d]=[Math.min(...lats),Math.max(...lats),Math.min(...lons),Math.max(...lons)];
-  const W=1000,H=700,pad=60, sx=v=>pad+(v-c)/(d-c)*(W-2*pad), sy=v=>pad+(b-v)/(b-a)*(H-2*pad);
-  const svg=$("introsvg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const W=1000,H=760,ox=380,pad=70, s=Math.min((W-ox-pad)/(d-c),(H-2*pad)/(b-a));
+  const sx=v=>ox+(v-c)*s, sy=v=>pad+(b-v)*s;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML="";
   routes.forEach((r,i)=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");
     p.setAttribute("d","M"+r.map(q=>sx(q[1]).toFixed(1)+","+sy(q[0]).toFixed(1)).join("L"));svg.appendChild(p);
-    const len=p.getTotalLength();p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
-    p.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:1400,delay:i*140,easing:"cubic-bezier(.22,.8,.24,1)",fill:"forwards"});});
-  requestAnimationFrame(()=>el.classList.add("lit"));
-  setTimeout(()=>{el.classList.add("out");setTimeout(()=>el.remove(),900)},3300);
+    const len=p.getTotalLength();
+    if(!reduced){p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+      p.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:1800,delay:300+i*180,easing:"cubic-bezier(.22,.8,.24,1)",fill:"forwards"});}
+    for(let t=0;t<len;t+=26){const q=p.getPointAtLength(t),k=document.createElementNS("http://www.w3.org/2000/svg","circle");
+      k.setAttribute("cx",q.x.toFixed(1));k.setAttribute("cy",q.y.toFixed(1));k.setAttribute("r","1.3");k.style.opacity=0;svg.appendChild(k);
+      if(!reduced) k.animate([{opacity:0},{opacity:.9}],{duration:500,delay:300+i*180+t/len*1800,fill:"forwards"}); else k.style.opacity=.9;}
+  });
 }
+// the hero dial: sixty minutes, counting from the moment the page opened
+(function(){ const ticks=$("ticks"); let h="";
+  for(let i=0;i<60;i++){const a=i/60*Math.PI*2,r1=i%5?97:95,r2=101;h+=`<line x1="${100+r1*Math.cos(a)}" y1="${100+r1*Math.sin(a)}" x2="${100+r2*Math.cos(a)}" y2="${100+r2*Math.sin(a)}" stroke="${i%5?"#2A2E36":"#5E5B56"}" stroke-width="1"/>`}
+  ticks.innerHTML=h;
+  const t0=performance.now(), C=2*Math.PI*88;
+  const tick=()=>{ if(document.body.dataset.route==="landing"){ const left=3600-(performance.now()-t0)/1000;
+      $("bigt").textContent=mmss(left); $("bigarc").setAttribute("stroke-dasharray",`${(C*left/3600).toFixed(2)} ${C.toFixed(1)}`);} };
+  tick(); setInterval(tick,250);
+})();
+// scroll reveals
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.2});
+document.querySelectorAll(".rv").forEach(el=>io.observe(el));
 
 /* ---------- controls ---------- */
 document.querySelectorAll(".sim .btn").forEach(b=>b.onclick=()=>post("api/command",{kind:b.dataset.k}));
@@ -282,13 +513,23 @@ $("pok").onclick=()=>respond("ok");$("phelp").onclick=()=>respond("help");
 /* ---------- render ---------- */
 function dial(inc,now){
   const left=inc.status==="DISMISSED"?0:Math.max(0,3600-(now-inc.impact_ts)), f=left/3600, C=2*Math.PI*24;
-  const col=inc.status==="CONFIRMED"?"#F2A93B":inc.status==="SUSPECTED"?"#F2A93B":"#5E5B56";
+  const col=inc.status==="DISMISSED"?"#5E5B56":"#F2A93B";
   return `<div class="dial"><svg width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="#2A2E36" stroke-width="4"/>
   <circle cx="29" cy="29" r="24" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}"/></svg>
   <div class="t">${inc.status==="DISMISSED"?"–":mmss(left).slice(0,5)}</div></div>`;
 }
+function drawLanding(s,live){
+  $("l-lamp").className="lamp"+(live?"":" off");
+  $("l-live").textContent=live?"Live now: the simulated city streaming on Condense":"Connecting to the simulated city on Condense";
+  const free=s.ambulances.filter(a=>a.state==="AVAILABLE").length;
+  $("l-on").textContent=s.riders.length; $("l-free").textContent=`${free} of ${s.ambulances.length}`;
+  $("l-read").textContent=(s.counts.rider_telemetry||0).toLocaleString("en-IN");
+  const b=s.scoreboard; $("l-ans").textContent=`${b.real_dispatched}/${b.real-b.pending_real}`;
+  document.querySelectorAll("[data-lc]").forEach(e=>e.textContent=(s.counts[e.dataset.lc]||0).toLocaleString("en-IN"));
+}
 function draw(s){
   const age=s.last_event_age_s, live=age!==null&&age<=5;
+  drawLanding(s,live);
   $("lamp").className="lamp"+(live?"":" off"); $("livetxt").textContent=live?"Live":(age===null?"waiting for the city":"reconnecting");
   const free=s.ambulances.filter(a=>a.state==="AVAILABLE").length;
   $("fleet").textContent=`${s.riders.length} riders · ${free} of ${s.ambulances.length} ambulances free`;
@@ -357,10 +598,12 @@ function draw(s){
   if(sus){ if(!phoneFor||phoneFor.incident_id!==sus.incident_id){phoneFor=sus;$("pq").textContent=`${sus.rider_name||sus.rider_id}, are you OK?`;}
     $("pc").textContent=Math.max(0,12-Math.floor(now-sus.impact_ts)); $("phone").classList.add("on"); }
   else { $("phone").classList.remove("on"); phoneFor=null; }
+
+  GH.state=s; dispatchEvent(new CustomEvent("gh:state",{detail:s}));
 }
 async function poll(){ try{const r=await fetch("api/state",{cache:"no-store"}); if(r.ok) draw(await r.json());}catch(e){$("livetxt").textContent="reconnecting";$("lamp").className="lamp off";} setTimeout(poll,1000); }
 setInterval(()=>{$("clock").textContent=new Date().toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour12:false})+" IST"},1000);
-poll();
+route(); poll();
 
 /* ---------- self-test drawer ---------- */
 let testTimer=null;
@@ -380,6 +623,227 @@ async function runTest(){
   testTimer=setInterval(tick,1500); tick();
 }
 $("testbtn").onclick=runTest; $("rerun").onclick=runTest; $("close").onclick=()=>{$("drawer").classList.remove("on");clearInterval(testTimer);};
+</script>
+
+<script type="module">
+/* ---------- the 3D city: three.js, built from /api/world, fed by /api/state ---------- */
+import * as THREE from "three";
+const GH=window.GH, host=document.getElementById("city"), tagsEl=document.getElementById("tags");
+let renderer;
+try{ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"}); }catch(e){ GH.fail(); throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+host.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0E0F11);
+const camera=new THREE.PerspectiveCamera(36,1,1,40000);
+scene.add(new THREE.HemisphereLight(0x4a3c2c,0x0e0f11,1.4));
+const moon=new THREE.DirectionalLight(0xe6dccb,.7); moon.position.set(-0.6,1,0.4); scene.add(moon);
+
+const C={amber:0xF2A93B,lamp:0xF5E6C8,red:0xE5484D,calm:0x9FB7A6,text:0xECE7DF,line:0x2A2E36};
+function canvasTex(w,h,paint){const c=document.createElement("canvas");c.width=w;c.height=h;paint(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const GLOW=canvasTex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"rgba(255,255,255,1)");r.addColorStop(.2,"rgba(255,255,255,.6)");r.addColorStop(.5,"rgba(255,255,255,.15)");r.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=r;g.fillRect(0,0,64,64);});
+const glow=(color,scale,op=1)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.setScalar(scale);return s;};
+let seed=7; const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+
+let proj=null, SPAN=1000; const CENTER=new THREE.Vector3();
+function build(w){
+  const pts=w.routes.flat(), lats=pts.map(p=>p[0]), lons=pts.map(p=>p[1]);
+  const lat0=(Math.min(...lats)+Math.max(...lats))/2, lon0=(Math.min(...lons)+Math.max(...lons))/2;
+  const kx=111320*Math.cos(lat0*Math.PI/180)/10, kz=110540/10;   // 1 unit = 10 m
+  proj=(lat,lon,y=0)=>new THREE.Vector3((lon-lon0)*kx,y,-(lat-lat0)*kz);
+  const xs=lons.map(l=>(l-lon0)*kx), zs=lats.map(l=>-(l-lat0)*kz);
+  const minX=Math.min(...xs)-80,maxX=Math.max(...xs)+80,minZ=Math.min(...zs)-80,maxZ=Math.max(...zs)+80;
+  SPAN=Math.max(maxX-minX,maxZ-minZ); CENTER.set((minX+maxX)/2,0,(minZ+maxZ)/2);
+  scene.fog=new THREE.Fog(0x0E0F11,SPAN*.55,SPAN*1.9);
+
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(SPAN*8,SPAN*8),new THREE.MeshStandardMaterial({color:0x111216,roughness:1}));
+  ground.rotation.x=-Math.PI/2; scene.add(ground);
+
+  // roads as ribbons, an amber centre line, sodium lamps every ~80 m with a warm pool on the asphalt
+  const RW=1.8, pos=[], idx=[], line=[], lampPos=[], samples=[];
+  for(const r of w.routes){ const P=r.map(p=>proj(p[0],p[1]));
+    for(let i=0;i<P.length-1;i++){ const a=P[i], b=P[i+1], d=new THREE.Vector3().subVectors(b,a), L=d.length(); if(L<.01) continue; d.divideScalar(L);
+      const n=new THREE.Vector3(-d.z,0,d.x), base=pos.length/3;
+      for(const q of [a,b]) for(const sgn of [-1,1]) pos.push(q.x+n.x*RW*sgn,.15,q.z+n.z*RW*sgn);
+      idx.push(base,base+2,base+1,base+1,base+2,base+3);
+      line.push(a.x,.3,a.z,b.x,.3,b.z);
+      for(let t=0;t<L;t+=4) samples.push(a.x+d.x*t,a.z+d.z*t);
+      let side=1; for(let t=3;t<L;t+=8){ side=-side; lampPos.push(a.x+d.x*t+n.x*(RW+.7)*side,1.4,a.z+d.z*t+n.z*(RW+.7)*side); }
+    } }
+  const rg=new THREE.BufferGeometry(); rg.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); rg.setIndex(idx);
+  scene.add(new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0x24272d,side:THREE.DoubleSide})));
+  const lg=new THREE.BufferGeometry(); lg.setAttribute("position",new THREE.Float32BufferAttribute(line,3));
+  scene.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:C.amber,transparent:true,opacity:.45})));
+  const lpg=new THREE.BufferGeometry(); lpg.setAttribute("position",new THREE.Float32BufferAttribute(lampPos,3));
+  scene.add(new THREE.Points(lpg,new THREE.PointsMaterial({map:GLOW,color:C.amber,size:9,sizeAttenuation:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})));
+  const pool=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:GLOW,color:C.amber,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}),lampPos.length/3);
+  const m4=new THREE.Matrix4(), q0=new THREE.Quaternion(), v3=new THREE.Vector3();
+  for(let i=0;i<lampPos.length/3;i++){ m4.compose(v3.set(lampPos[i*3],.2,lampPos[i*3+2]),q0,new THREE.Vector3(14,1,14)); pool.setMatrixAt(i,m4); }
+  scene.add(pool);
+
+  // low-rise blocks that crowd the roads and thin out away from them
+  const HC=40, hash=new Map(), key=(x,z)=>Math.floor(x/HC)+","+Math.floor(z/HC);
+  for(let i=0;i<samples.length;i+=2){ const k=key(samples[i],samples[i+1]); let a=hash.get(k); if(!a){a=[];hash.set(k,a)} a.push(samples[i],samples[i+1]); }
+  const near=(x,z)=>{let best=1e12;const cx=Math.floor(x/HC),cz=Math.floor(z/HC);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=hash.get((cx+i)+","+(cz+j));if(a)for(let k=0;k<a.length;k+=2){const d=(a[k]-x)**2+(a[k+1]-z)**2;if(d<best)best=d}}return Math.sqrt(best)};
+  const blocks=[];
+  for(let x=minX;x<maxX;x+=6.5) for(let z=minZ;z<maxZ;z+=6.5){
+    const jx=x+(rnd()-.5)*2.5, jz=z+(rnd()-.5)*2.5, d=near(jx,jz);
+    if(d<RW+2.6||d>48) continue; if(rnd()>1.1-d/44) continue;
+    const tall=rnd()<.04; blocks.push([jx,jz,2.2+rnd()*3,2.2+rnd()*3,tall?7+rnd()*9:1+rnd()*2.8,rnd()*.4-.2]);
+    if(blocks.length>14000) break; }
+  const WIN=canvasTex(32,64,(g,W,H)=>{g.fillStyle="#000";g.fillRect(0,0,W,H);for(let y=2;y<H-2;y+=5)for(let x=2;x<W-2;x+=5){const r=rnd();if(r<.16){g.fillStyle=r<.03?"#F2A93B":r<.1?"#F5E6C8":"#8a7a60";g.fillRect(x,y,2,2)}}});
+  WIN.magFilter=THREE.NearestFilter;
+  const side=new THREE.MeshStandardMaterial({color:0x1c1e23,roughness:.95,emissive:0xffffff,emissiveMap:WIN,emissiveIntensity:.85});
+  const roof=new THREE.MeshStandardMaterial({color:0x17191d,roughness:1});
+  const bg=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
+  const bm=new THREE.InstancedMesh(bg,[side,side,roof,roof,side,side],blocks.length);
+  const e=new THREE.Euler(), q=new THREE.Quaternion(), col=new THREE.Color();
+  blocks.forEach((b,i)=>{ m4.compose(v3.set(b[0],0,b[1]),q.setFromEuler(e.set(0,b[5],0)),new THREE.Vector3(b[2],b[4],b[3])); bm.setMatrixAt(i,m4);
+    const t=.85+rnd()*.3; bm.setColorAt(i,col.setRGB(t,t*.98,t*.94)); });
+  scene.add(bm);
+  cam.goal.target.copy(CENTER); cam.target.copy(CENTER); cam.dist=cam.goal.dist=SPAN*.62;
+}
+
+/* ---------- labels pinned to 3D points ---------- */
+const tags=new Map();
+function tag(id,cls,pos,html){ let t=tags.get(id); if(!t){const el=document.createElement("div");el.className="tg "+cls;el.innerHTML="<div></div>";tagsEl.appendChild(el);t={el,pos:new THREE.Vector3(),html:""};tags.set(id,t);}
+  t.el.className="tg "+cls; t.pos.copy(pos); if(t.html!==html){t.html=html;t.el.firstChild.innerHTML=html;} t.seen=true; }
+function sweepTags(){ for(const [k,t] of tags){ if(!t.seen){t.el.remove();tags.delete(k)} else t.seen=false; } }
+
+/* ---------- live things ---------- */
+const riders=new Map(), units=new Map(), hosps=new Map(), incs=new Map(), routesOut=new Map();
+const riderGeo=new THREE.SphereGeometry(.7,12,8), riderMat=new THREE.MeshBasicMaterial({color:C.lamp});
+const vanGeo=new THREE.BoxGeometry(2.6,1.3,1.3).translate(0,.65,0), vanMat=new THREE.MeshStandardMaterial({color:C.text,emissive:0x3a3632,roughness:.6});
+const CROSS=canvasTex(64,64,(g)=>{g.fillStyle="#9FB7A6";g.fillRect(24,8,16,48);g.fillRect(8,24,48,16);});
+const smooth=(obj,dt,rate=2.2)=>{obj.position.lerp(obj.userData.to,1-Math.exp(-dt*rate));};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+let focusInc=null, lastState=null;
+
+function makeIncident(i){
+  const g=new THREE.Group(), color=new THREE.Color(C.amber);
+  const core=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshBasicMaterial({color})); core.position.y=1.1;
+  const pulse=new THREE.Mesh(new THREE.RingGeometry(1,1.5,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})); pulse.position.y=.4;
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,90,10,1,true).translate(0,45,0),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const halo=glow(color,16,.9); halo.position.y=1.2;
+  // the signature: a gold ring at the impact point that later rises and becomes the 60:00 dial
+  const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.18,96),new THREE.MeshBasicMaterial({color:C.amber,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+  const dial=new THREE.Group();
+  const track=new THREE.Mesh(new THREE.RingGeometry(6.2,7,96),new THREE.MeshBasicMaterial({color:C.line,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));
+  const arc=new THREE.Mesh(new THREE.RingGeometry(6.1,7.1,96),new THREE.MeshBasicMaterial({color:C.amber,side:THREE.DoubleSide,depthWrite:false}));
+  const arcGlow=glow(C.amber,22,.35);
+  dial.add(track,arc,arcGlow); dial.visible=false;
+  g.add(core,pulse,beam,halo,ring,dial);
+  const p=proj(i.lat,i.lon); g.position.copy(p); scene.add(g);
+  return {g,core,pulse,beam,halo,ring,dial,arc,color,born:performance.now()/1000,confirmedAt:null,f:-1,status:null};
+}
+const FLAT=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+
+function onState(s){
+  lastState=s; if(!proj) return;
+  const now=s.now, orders=s.orders||{};
+  const open={}; s.incidents.forEach(i=>{if(i.status!=="DISMISSED"&&!(i.status==="CONFIRMED"&&now-i.decided_at>600)) open[i.rider_id]=open[i.rider_id]||i;});
+  // riders
+  for(const r of s.riders){ let m=riders.get(r.rider_id);
+    if(!m){ m=new THREE.Group(); m.add(new THREE.Mesh(riderGeo,riderMat)); const gl=glow(C.lamp,7,.9); m.add(gl); m.children[0].position.y=.9; gl.position.y=.9;
+      m.position.copy(proj(r.lat,r.lon)); m.userData.to=m.position.clone(); scene.add(m); riders.set(r.rider_id,m); }
+    m.userData.to.copy(proj(r.lat,r.lon)); m.visible=!open[r.rider_id]; }
+  // hospitals
+  for(const h of s.hospitals){ let o=hosps.get(h.hospital_id); const p=proj(h.lat,h.lon);
+    if(!o){ o=new THREE.Group(); o.position.copy(p);
+      const b=new THREE.Mesh(new THREE.BoxGeometry(7,10,7).translate(0,5,0),new THREE.MeshStandardMaterial({color:0x1d2124,emissive:C.calm,emissiveIntensity:.12,roughness:.8}));
+      const cr=new THREE.Mesh(new THREE.PlaneGeometry(5,5).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:CROSS,transparent:true})); cr.position.y=10.05;
+      const gl=glow(C.calm,26,.45); gl.position.y=11; o.add(b,cr,gl); scene.add(o); hosps.set(h.hospital_id,o); }
+    tag("h"+h.hospital_id,"h",new THREE.Vector3(p.x,13,p.z),`${esc(h.name.replace(" (sample)",""))} <span style="color:var(--muted)">(sample) · ${h.trauma_beds_free}/${h.trauma_beds_total} beds</span>`); }
+  // ambulances and their routes
+  const byUnit={}; Object.values(orders).forEach(o=>byUnit[o.ambulance_id]=o);
+  for(const a of s.ambulances){ let u=units.get(a.ambulance_id); const p=proj(a.lat,a.lon);
+    if(!u){ u=new THREE.Group(); const body=new THREE.Mesh(vanGeo,vanMat); const strobe=glow(C.amber,8,1); strobe.position.y=2;
+      u.add(body,strobe); u.userData={to:p.clone(),strobe,body}; u.position.copy(p); scene.add(u); units.set(a.ambulance_id,u); }
+    const d=new THREE.Vector3().subVectors(p,u.userData.to); if(d.lengthSq()>.04) u.userData.body.rotation.y=Math.atan2(-d.z,d.x);
+    u.userData.to.copy(p); u.userData.state=a.state;
+    const moving=a.state!=="AVAILABLE";
+    if(moving) tag("u"+a.ambulance_id,"u",new THREE.Vector3(u.position.x,4,u.position.z),a.ambulance_id);
+    let ln=routesOut.get(a.ambulance_id); const o=byUnit[a.ambulance_id];
+    if(o&&a.incident_id===o.incident_id&&moving){
+      const h=s.hospitals.find(x=>x.hospital_id===o.hospital_id), pts=[u.position.clone().setY(.8)];
+      if(a.state!=="TO_HOSPITAL") pts.push(proj(o.scene.lat,o.scene.lon,.8)); if(h) pts.push(proj(h.lat,h.lon,.8));
+      if(!ln){ ln=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:C.amber,dashSize:3,gapSize:3,transparent:true,opacity:.95})); scene.add(ln); routesOut.set(a.ambulance_id,ln); }
+      ln.geometry.setFromPoints(pts); ln.computeLineDistances(); ln.material.color.setHex(a.state==="TO_HOSPITAL"?C.lamp:C.amber);
+    } else if(ln){ scene.remove(ln); ln.geometry.dispose(); routesOut.delete(a.ambulance_id); } }
+  // incidents
+  const live=new Set();
+  for(const [rid,i] of Object.entries(open)){ live.add(i.incident_id);
+    let x=incs.get(i.incident_id); if(!x){ x=makeIncident(i); incs.set(i.incident_id,x); }
+    if(x.status!==i.status){ x.status=i.status; x.color.setHex(i.status==="CONFIRMED"?C.red:C.amber);
+      [x.core,x.pulse,x.beam,x.halo].forEach(m=>m.material.color.copy(x.color)); if(i.status==="CONFIRMED"&&!x.confirmedAt) x.confirmedAt=performance.now()/1000; }
+    x.left=Math.max(0,3600-(now-i.impact_ts));
+    const f=x.left/3600; if(Math.abs(f-x.f)>.0004){ x.f=f; x.arc.geometry.dispose(); x.arc.geometry=new THREE.RingGeometry(6.1,7.1,96,1,Math.PI/2,-Math.PI*2*f); }
+    const name=esc(i.rider_name||i.rider_id), y=x.confirmedAt?27:6;
+    tag("i"+i.incident_id,"i "+i.status,new THREE.Vector3(x.g.position.x,y,x.g.position.z),
+      i.status==="SUSPECTED"?`<span>${name} · checking, ${Math.max(0,12-Math.floor(now-i.impact_ts))} s</span>`
+      :`<b>${mmss(x.left)}</b><span>${name} · golden hour left</span>`); }
+  for(const [k,x] of incs) if(!live.has(k)){ scene.remove(x.g); incs.delete(k); }
+  // camera: glide to the newest open incident; drift back to the city once it settles
+  const cand=Object.values(open).filter(i=>now-i.impact_ts<120).sort((a,b)=>b.impact_ts-a.impact_ts)[0];
+  focusInc=cand?incs.get(cand.incident_id):null;
+  sweepTags();
+}
+
+/* ---------- camera ---------- */
+const cam={target:new THREE.Vector3(),az:.7,el:.72,dist:800,goal:{target:new THREE.Vector3(),dist:800,el:.72}};
+let userUntil=0, zoomMul=1, drag=null;
+const cvs=renderer.domElement;
+cvs.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};cvs.setPointerCapture(e.pointerId);});
+cvs.addEventListener("pointermove",e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY};
+  cam.az-=dx*.005; cam.el=Math.min(1.35,Math.max(.18,cam.el+dy*.004)); userUntil=clock.elapsedTime+8; });
+cvs.addEventListener("pointerup",()=>drag=null); cvs.addEventListener("pointercancel",()=>drag=null);
+cvs.addEventListener("wheel",e=>{e.preventDefault(); zoomMul=Math.min(2.2,Math.max(.25,zoomMul*(1+e.deltaY*.0012))); userUntil=clock.elapsedTime+8;},{passive:false});
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock(); let W=0,H=0;
+function resize(){ const r=host.getBoundingClientRect(); if(!r.width||!r.height) return; if(r.width===W&&r.height===H) return; W=r.width;H=r.height;
+  renderer.setSize(W,H,false); camera.aspect=W/H; camera.fix=W<H?1.5:1; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(host);
+const tmp=new THREE.Vector3(), qTmp=new THREE.Quaternion(), ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,clock.getDelta()), t=clock.elapsedTime, ts=performance.now()/1000;
+  if(document.body.dataset.route!=="live"||document.body.dataset.mode!=="3d"||!proj) return;
+  resize();
+  // camera goal
+  if(focusInc){ cam.goal.target.copy(focusInc.g.position).setY(8); cam.goal.dist=Math.max(110,SPAN*.085)*(camera.fix||1); cam.goal.el=.5; }
+  else { cam.goal.target.copy(CENTER); cam.goal.dist=SPAN*.62*(camera.fix||1); cam.goal.el=.72; }
+  const k=1-Math.exp(-dt*1.1);
+  cam.target.lerp(cam.goal.target,k); cam.dist+=(cam.goal.dist*zoomMul-cam.dist)*k; if(t>userUntil) cam.el+=(cam.goal.el-cam.el)*k;
+  if(t>userUntil) cam.az+=dt*(focusInc?.08:.03);
+  camera.position.set(cam.target.x+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.target.y+cam.dist*Math.sin(cam.el),cam.target.z+cam.dist*Math.cos(cam.el)*Math.cos(cam.az));
+  camera.lookAt(cam.target);
+  // movers
+  for(const m of riders.values()) smooth(m,dt,1.6);
+  for(const u of units.values()){ smooth(u,dt,1.6); const mv=u.userData.state&&u.userData.state!=="AVAILABLE";
+    u.userData.strobe.material.color.setHex(mv?(Math.floor(t*6)%2?C.amber:C.lamp):C.calm); u.userData.strobe.material.opacity=mv?(Math.sin(t*18)>0?1:.35):.6; }
+  for(const x of incs.values()){
+    const ph=(ts-x.born)%1.8/1.8; x.pulse.scale.setScalar(1+ph*9); x.pulse.material.opacity=(1-ph)*.9;
+    x.halo.material.opacity=.6+.3*Math.sin(t*4);
+    // ring: expands on the ground at impact, then rises and turns to face you as the 60:00 dial
+    const age=ts-x.born;
+    if(!x.confirmedAt){ x.ring.visible=true; x.dial.visible=false; const e=ease(age/1.6); x.ring.quaternion.copy(FLAT); x.ring.position.y=.5;
+      x.ring.scale.setScalar(1+e*6); x.ring.material.opacity=age<1.6?1-e*.6:.4+.15*Math.sin(t*3); }
+    else { const e=ease((ts-x.confirmedAt)/1.8); x.ring.visible=e<1; x.dial.visible=true;
+      x.ring.quaternion.copy(FLAT); x.ring.scale.setScalar(7*(1-e)+.01); x.ring.material.opacity=1-e;
+      x.dial.position.y=.5+e*18; x.dial.scale.setScalar(.7+.3*e);
+      qTmp.copy(FLAT).slerp(camera.quaternion,e); x.dial.quaternion.copy(qTmp); }
+  }
+  renderer.render(scene,camera);
+  // pin labels
+  for(const tg of tags.values()){ tmp.copy(tg.pos).project(camera);
+    if(tmp.z>1||Math.abs(tmp.x)>1.1||Math.abs(tmp.y)>1.1){ tg.el.style.opacity=0; continue; }
+    tg.el.style.opacity=1; tg.el.style.transform=`translate(${((tmp.x*.5+.5)*W).toFixed(1)}px,${((-tmp.y*.5+.5)*H).toFixed(1)}px)`; }
+}
+function init(){ if(proj||!GH.world) return; build(GH.world); if(GH.state) onState(GH.state); }
+addEventListener("gh:world",init); addEventListener("gh:state",e=>onState(e.detail));
+addEventListener("gh:view",()=>{W=0;resize();});
+init(); GH.ready=true; frame();
 </script>
 </body>
 </html>
