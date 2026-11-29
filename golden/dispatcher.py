@@ -18,6 +18,7 @@ from .geo import eta_min, road_km
 
 AMBULANCE_KMH = 28.0       # assumed average city speed with siren (README: assumptions)
 GOLDEN_HOUR_MIN = 60.0
+STALE_RESERVATION_S = 15.0
 RIDER_COVER_S = 15 * 60    # queued incidents older than this are not re-queued after a restart
 
 
@@ -26,6 +27,7 @@ class Dispatcher:
     ambulances: dict[str, dict] = field(default_factory=dict)   # latest status per unit
     hospitals: dict[str, dict] = field(default_factory=dict)
     reserved: dict[str, str] = field(default_factory=dict)      # ambulance_id -> incident_id
+    reserved_at: dict[str, float] = field(default_factory=dict)  # ambulance_id -> when we sent the order
     dispatched: set[str] = field(default_factory=set)
     waiting: dict[str, dict] = field(default_factory=dict)      # confirmed, no unit free yet
     standby_sent: set[str] = field(default_factory=set)
@@ -42,6 +44,7 @@ class Dispatcher:
                 self.dispatched.add(o["incident_id"])
                 if o.get("ambulance_id"):
                     self.reserved[o["ambulance_id"]] = o["incident_id"]
+                    self.reserved_at[o["ambulance_id"]] = o.get("ts", 0.0)
                 if o.get("rider_id"):
                     self.rider_active[o["rider_id"]] = o["incident_id"]
         for inc in incident_log or []:
@@ -56,8 +59,14 @@ class Dispatcher:
         if not aid:
             return []
         self.ambulances[aid] = a
-        if a.get("state") == "AVAILABLE" and self.reserved.get(aid) and a.get("last_incident") == self.reserved[aid]:
-            self.reserved.pop(aid, None)  # the unit finished that job
+        if a.get("state") == "AVAILABLE" and self.reserved.get(aid):
+            finished = a.get("last_incident") == self.reserved[aid]
+            # Free, idle and not on our job 15 s after the order: the order was never taken
+            # (e.g. the simulator restarted). Release the unit instead of holding it forever.
+            stale = a.get("incident_id") is None and now - self.reserved_at.get(aid, 0.0) > STALE_RESERVATION_S
+            if finished or stale:
+                self.reserved.pop(aid, None)
+                self.reserved_at.pop(aid, None)
         return self._retry_waiting(now)
 
     def on_hospital(self, h: dict) -> None:
@@ -141,6 +150,7 @@ class Dispatcher:
         budget_left = GOLDEN_HOUR_MIN - elapsed_min - eta_scene - eta_hosp
         self.dispatched.add(iid)
         self.reserved[a["ambulance_id"]] = iid
+        self.reserved_at[a["ambulance_id"]] = now
         self.rider_active[inc["rider_id"]] = iid
         self.waiting.pop(iid, None)
         order = {

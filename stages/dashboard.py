@@ -39,6 +39,9 @@ class State:
         self.orders: dict[str, dict] = {}
         self.notes: deque = deque(maxlen=60)
         self.truths: deque = deque(maxlen=400)
+        self.candidates: deque = deque(maxlen=300)
+        self.truth_by_cmd: dict[str, dict] = {}
+        self.last_seen: dict[str, float] = {}
         self.counts = {t: 0 for t in TOPICS}
         self.rate_window: deque = deque(maxlen=4000)   # (ts, topic)
         self.started = time.time()
@@ -48,6 +51,7 @@ class State:
         now = time.time()
         with self.lock:
             self.counts[t] = self.counts.get(t, 0) + 1
+            self.last_seen[t] = now
             self.rate_window.append((now, t))
             self.last_event = now
             if t == "rider_telemetry":
@@ -74,6 +78,10 @@ class State:
                 self.notes.appendleft(ev)
             elif t == "sim_truth":
                 self.truths.append(ev)
+                if ev.get("cmd_id"):
+                    self.truth_by_cmd[ev["cmd_id"]] = dict(ev, seen_at=now)
+            elif t == "impact_candidates":
+                self.candidates.append(dict(ev, seen_at=now))
 
     def scoreboard(self) -> dict:
         by_rider: dict[str, list[dict]] = {}
@@ -142,6 +150,110 @@ class State:
 STATE = State()
 PRODUCER = {"p": None}
 
+# Which Condense app owns each step, so a failed step names the block to look at.
+APPS = {"simulator": "ghsimulator", "detector": "ghdetector", "verifier": "ghverifier",
+        "dispatcher": "ghdispatcher", "dashboard": "ghcontrolroom"}
+CONTINUOUS = {"rider_telemetry": 5, "ambulance_status": 5, "hospital_status": 12}
+
+
+def health() -> dict:
+    now = time.time()
+    with STATE.lock:
+        topics = {t: {"messages": STATE.counts.get(t, 0),
+                      "last_seen_s_ago": round(now - STATE.last_seen[t], 1) if t in STATE.last_seen else None}
+                  for t in TOPICS}
+    streams = []
+    for t, limit in CONTINUOUS.items():
+        age = topics[t]["last_seen_s_ago"]
+        streams.append({"topic": topic(t), "ok": age is not None and age <= limit,
+                        "detail": "no messages yet" if age is None else f"last message {age} s ago",
+                        "app": APPS["simulator"]})
+    return {"ok": all(x["ok"] for x in streams), "streams": streams,
+            "topics": {topic(t): v for t, v in topics.items()}, "topic_prefix": env("TOPIC_PREFIX", "")}
+
+
+class SelfTest:
+    """Fire a real crash and a real pothole through the live pipeline and trace each hop."""
+
+    TIMEOUT_S = 50
+
+    def __init__(self) -> None:
+        self.id = uuid.uuid4().hex[:8]
+        self.started = time.time()
+        self.cases = []
+        for kind in ("crash", "pothole"):
+            cmd_id = f"selftest-{self.id}-{kind}"
+            produce("sim_commands", "cmd", {"event_id": f"cmd:{cmd_id}", "cmd": "trigger", "kind": kind,
+                                            "cmd_id": cmd_id, "ts": self.started})
+            self.cases.append({"kind": kind, "cmd_id": cmd_id})
+
+    def report(self) -> dict:
+        now = time.time()
+        out, all_ok, done = [], True, True
+        for case in self.cases:
+            steps = self._trace(case)
+            ok = all(st["ok"] for st in steps)
+            all_ok &= ok
+            done &= ok
+            out.append({"kind": case["kind"], "ok": ok, "steps": steps})
+        timed_out = now - self.started > self.TIMEOUT_S
+        status = "PASS" if all_ok else ("FAIL" if timed_out else "RUNNING")
+        return {"id": self.id, "status": status, "elapsed_s": round(now - self.started, 1),
+                "timeout_s": self.TIMEOUT_S, "cases": out}
+
+    def _trace(self, case: dict) -> list[dict]:
+        t0 = self.started
+        steps: list[dict] = []
+
+        def step(name, app, topic_name, ok, at=None, detail=""):
+            steps.append({"step": name, "app": app, "topic": topic(topic_name), "ok": bool(ok),
+                          "after_s": round(at - t0, 1) if ok and at else None, "detail": detail})
+
+        step("Control room sent the command", APPS["dashboard"], "sim_commands", True, t0)
+        with STATE.lock:
+            truth = STATE.truth_by_cmd.get(case["cmd_id"])
+            step("City simulator played it on a rider", APPS["simulator"], "sim_truth", truth,
+                 truth and truth["seen_at"], truth and f"{truth['rider_name']} ({truth['rider_id']})")
+            if not truth:
+                return steps
+            rid, ts = truth["rider_id"], truth["ts"]
+            cand = next((c for c in STATE.candidates if c["rider_id"] == rid and ts - 1 <= c["ts"] <= ts + 6), None)
+            step("Impact detector flagged the impact", APPS["detector"], "impact_candidates", cand,
+                 cand and cand["seen_at"], cand and ", ".join(cand.get("triggers", [])))
+            inc = None
+            for i in STATE.incidents.values():
+                impacts = (i.get("candidate") or {}).get("impacts", [i["impact_ts"]])
+                if i["rider_id"] == rid and any(ts - 1 <= x <= ts + 6 for x in impacts):
+                    inc = i
+            step("Crash verifier opened an incident", APPS["verifier"], "incidents", inc,
+                 inc and (inc.get("suspected_at") or inc["seen_at"]), inc and inc["incident_id"])
+            want = "CONFIRMED" if case["kind"] == "crash" else "DISMISSED"
+            decided = inc and inc["status"] == want
+            step(f"Crash verifier decided: {want}", APPS["verifier"], "incidents", decided,
+                 decided and inc["seen_at"], inc["reason"] if inc and inc["status"] != "SUSPECTED" else "still checking")
+            order = inc and STATE.orders.get(inc["incident_id"])
+            if case["kind"] == "crash":
+                step("Dispatcher sent an ambulance", APPS["dispatcher"], "dispatch_orders", order,
+                     order and order["ts"], order and f"{order['ambulance_id']} -> {order['hospital_name']}")
+                kinds = {n["kind"] for n in STATE.notes if inc and n.get("incident_id") == inc["incident_id"]}
+                need = {"AMBULANCE_DISPATCH", "FAMILY_SMS", "HOSPITAL_PREALERT"}
+                step("Dispatcher messaged crew, hospital and family", APPS["dispatcher"], "notifications",
+                     need <= kinds, order and order["ts"], ", ".join(sorted(kinds)) or "none yet")
+                amb = order and STATE.ambulances.get(order["ambulance_id"])
+                moving = amb and amb.get("incident_id") == order["incident_id"]
+                step("Simulator is driving the ambulance", APPS["simulator"], "ambulance_status",
+                     moving or (amb and amb.get("last_incident") == (order or {}).get("incident_id")),
+                     amb and amb.get("ts"), amb and amb.get("state"))
+            else:
+                settled = decided and time.time() - inc["seen_at"] > 3
+                step("Dispatcher sent nothing (correct)", APPS["dispatcher"], "dispatch_orders",
+                     settled and not order, settled and inc["seen_at"],
+                     "an ambulance was sent to a pothole!" if order else "")
+        return steps
+
+
+SELFTESTS: dict[str, SelfTest] = {}
+
 
 def consume_forever() -> None:
     group = env("DASHBOARD_CONSUMER_GROUP", f"goldenhour_dashboard_{uuid.uuid4().hex[:6]}")
@@ -192,6 +304,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(STATE.snapshot()).encode(), "application/json")
         if path == "/health":
             return self._send(200, b'{"ok":true}', "application/json")
+        if path == "/api/health":
+            return self._send(200, json.dumps(health()).encode(), "application/json")
+        if path == "/api/selftest":
+            tid = (self.path.split("id=") + [""])[1]
+            t = SELFTESTS.get(tid) or (list(SELFTESTS.values())[-1] if SELFTESTS else None)
+            if not t:
+                return self._send(404, b'{"error":"no self-test yet; POST /api/selftest"}', "application/json")
+            return self._send(200, json.dumps(t.report()).encode(), "application/json")
         return self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
@@ -203,6 +323,10 @@ class Handler(BaseHTTPRequestHandler):
             produce("sim_commands", "cmd", {"event_id": f"cmd:{uuid.uuid4().hex}", "cmd": "trigger", "kind": kind,
                                             "rider_id": body.get("rider_id"), "ts": now})
             return self._send(202, b'{"queued":true}', "application/json")
+        if self.path == "/api/selftest":
+            t = SelfTest()
+            SELFTESTS[t.id] = t
+            return self._send(202, json.dumps({"id": t.id}).encode(), "application/json")
         if self.path == "/api/respond":
             rid = str(body.get("rider_id", ""))
             resp = "help" if body.get("response") == "help" else "ok"

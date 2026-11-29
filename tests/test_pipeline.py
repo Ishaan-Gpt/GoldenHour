@@ -136,6 +136,17 @@ class DispatcherTest(unittest.TestCase):
         out = d2.on_ambulance({"ambulance_id": "A1", "lat": 12.93, "lon": 77.62, "state": "AVAILABLE"}, 30)
         self.assertIn("dispatch_orders", [t for t, _, _ in out])
 
+    def test_restarted_simulator_does_not_strand_units(self):
+        out = self.d.on_incident(self.confirmed(), 12)
+        d2 = Dispatcher()
+        d2.rebuild([e for t, _, e in out if t == "dispatch_orders"])
+        d2.on_hospital({"hospital_id": "H1", "name": "H1", "lat": 12.95, "lon": 77.6,
+                        "trauma_level": 1, "trauma_beds_free": 1})
+        # the simulator restarted: A1 reports free with no job history
+        d2.on_ambulance({"ambulance_id": "A1", "lat": 12.93, "lon": 77.62, "state": "AVAILABLE"}, 100)
+        again = d2.on_incident(self.confirmed(iid="R01-50"), 101)
+        self.assertIn("dispatch_orders", [t for t, _, _ in again])
+
 
 if __name__ == "__main__":
     unittest.main()

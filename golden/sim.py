@@ -82,7 +82,7 @@ class Sim:
         self.auto = True
 
     # ---------------------------------------------------------------- scenarios
-    def trigger(self, kind: str, now: float, rider_id: str | None = None) -> list[Out]:
+    def trigger(self, kind: str, now: float, rider_id: str | None = None, cmd_id: str | None = None) -> list[Out]:
         if kind not in SCENARIOS:
             return []
         candidates = [r for r in self.riders.values() if r.mode == "riding" and not r.script]
@@ -116,12 +116,13 @@ class Sim:
             s = [{"wait": 4}, {"g": rng.uniform(2.0, 3.6), "speed": 0.0, "tilt": rng.uniform(80, 90), "hold": 25}]
         r.script = s
         truth = {"event_id": f"truth:{r.rider_id}:{int(now * 1000)}", "kind": kind, "rider_id": r.rider_id,
-                 "rider_name": r.name, "ts": now, "needs_help": SCENARIOS[kind], "lat": r.lat, "lon": r.lon}
+                 "rider_name": r.name, "ts": now, "needs_help": SCENARIOS[kind], "lat": r.lat, "lon": r.lon,
+                 "cmd_id": cmd_id}
         return [("sim_truth", r.rider_id, truth)]
 
     def on_command(self, cmd: dict, now: float) -> list[Out]:
         if cmd.get("cmd") == "trigger":
-            return self.trigger(cmd.get("kind", "crash"), now, cmd.get("rider_id"))
+            return self.trigger(cmd.get("kind", "crash"), now, cmd.get("rider_id"), cmd.get("cmd_id"))
         if cmd.get("cmd") == "auto":
             self.auto = bool(cmd.get("on", True))
         return []
