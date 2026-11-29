@@ -304,6 +304,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(STATE.snapshot()).encode(), "application/json")
         if path == "/health":
             return self._send(200, b'{"ok":true}', "application/json")
+        if path == "/api/world":
+            from golden.world import PLACES, ROUTES
+            world = {"routes": [[PLACES[p] for p in r] for r in ROUTES],
+                     "riders": int(env("SIM_RIDERS", "24")), "ambulance_time_scale": float(env("SIM_AMBULANCE_TIME_SCALE", "10"))}
+            return self._send(200, json.dumps(world).encode(), "application/json")
         if path == "/api/health":
             return self._send(200, json.dumps(health()).encode(), "application/json")
         if path == "/api/selftest":

@@ -3,246 +3,376 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Golden Hour · control room</title>
+<title>Golden Hour</title>
+<meta name="description" content="Live control room: two-wheeler crashes verified and answered in seconds, streaming on Condense.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
+/* Concept: Bengaluru after dark, under sodium lamps. Time is the patient.
+   Two majors (asphalt, night ink) + one accent (sodium amber = the golden hour).
+   Emergency red is a state, used only for a confirmed crash. */
 :root{
-  --bg:#0b0f14; --panel:#121820; --panel2:#18202b; --line:#243041; --text:#e6edf5; --muted:#8a9aae;
-  --gold:#f5b83d; --red:#ff4d5e; --green:#3ddc97; --cyan:#4cc3ff; --amber:#ffb020; --violet:#a78bfa;
+  --asphalt:#0E0F11; --ink:#16181C; --ink2:#1D2026; --line:#2A2E36; --line2:#363B45;
+  --text:#ECE7DF; --muted:#8E8A83; --faint:#5E5B56;
+  --amber:#F2A93B; --amber-dim:#F2A93B33; --red:#E5484D; --calm:#9FB7A6; --lamp:#F5E6C8;
+  --ease:cubic-bezier(.22,.8,.24,1); --ease-in:cubic-bezier(.5,0,.75,0);
+  --display:"Archivo",ui-sans-serif,system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font:14px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
-.app{display:grid;grid-template-rows:56px 1fr 92px;grid-template-columns:1fr 430px;height:100vh}
-header{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:#0e131a}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.14em}
-.brand .sun{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#ffd57a 0 40%,var(--gold) 41% 60%,transparent 61%);box-shadow:0 0 18px #f5b83d88}
-.brand small{display:block;font-weight:500;letter-spacing:.02em;color:var(--muted);font-size:12px}
-.live{margin-left:auto;display:flex;gap:18px;align-items:center;color:var(--muted);font-variant-numeric:tabular-nums}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px;box-shadow:0 0 0 0 #3ddc97aa;animation:ping 2s infinite}
-.dot.stale{background:var(--red);animation:none}
-@keyframes ping{0%{box-shadow:0 0 0 0 #3ddc9799}70%{box-shadow:0 0 0 8px #3ddc9700}100%{box-shadow:0 0 0 0 #3ddc9700}}
-#map{grid-column:1;grid-row:2;position:relative;background:#0a0d12}
-aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
-.tile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.tile .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.tile .l{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
-.tile.good .v{color:var(--green)} .tile.gold .v{color:var(--gold)}
-h3{margin:6px 14px 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-.list{overflow:auto;padding:0 12px 8px;flex:1;min-height:0}
-.card{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
-.card.SUSPECTED{border-left-color:var(--amber);animation:glow 1.2s infinite alternate}
-.card.CONFIRMED{border-left-color:var(--red)}
-.card.DISMISSED{opacity:.62;border-left-color:#3b4b60}
-@keyframes glow{from{box-shadow:0 0 0 #ffb02000}to{box-shadow:0 0 14px #ffb02044}}
-.row{display:flex;align-items:center;gap:8px}
-.name{font-weight:700}
-.chip{font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:#243041;color:var(--text)}
-.chip.CRITICAL{background:#ff4d5e22;color:#ff8792}.chip.SERIOUS{background:#ffb02022;color:#ffc85c}.chip.MINOR{background:#4cc3ff22;color:#8ad7ff}
-.chip.st-SUSPECTED{background:#ffb020;color:#111}.chip.st-CONFIRMED{background:var(--red);color:#fff}.chip.st-DISMISSED{background:#2b394b;color:#aab6c6}
-.clock{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;color:var(--gold);font-size:18px}
-.sub{color:var(--muted);font-size:12px;margin-top:2px}
-.steps{margin:8px 0 2px;padding:0;list-style:none;font-size:12.5px}
-.steps li{display:flex;gap:8px;padding:2px 0;color:#c5d1df}
-.steps li b{color:var(--text)}
-.steps .t{width:48px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
-.why{font-size:12px;color:#aebbd0;margin-top:4px}
-.notes{max-height:200px;overflow:auto;padding:0 12px 10px}
-.note{font-size:12.5px;padding:7px 9px;border-radius:8px;background:#0f141b;border:1px solid var(--line);margin-bottom:6px}
-.note .k{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--violet);margin-right:6px}
-.note.FAMILY_SMS .k{color:var(--green)}.note.HOSPITAL_PREALERT .k{color:var(--cyan)}.note.AMBULANCE_DISPATCH .k{color:var(--red)}.note.AMBULANCE_STANDBY .k{color:var(--amber)}
-footer{grid-column:1/3;grid-row:3;border-top:1px solid var(--line);background:#0e131a;display:flex;align-items:center;gap:0;padding:0 14px;overflow-x:auto}
-.stage{flex:none;min-width:128px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);transition:.25s}
-.stage .s{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.stage .n{font-weight:700}
-.stage.hot{border-color:var(--gold);box-shadow:0 0 16px #f5b83d55}
-.arrow{flex:none;min-width:118px;text-align:center;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;position:relative}
-.arrow code{color:#c9d6e6;font-size:11px}
-.arrow:after{content:"";display:block;height:2px;margin:4px 8px 0;background:linear-gradient(90deg,var(--line),var(--gold));opacity:.5}
-.arrow .r{display:block;color:var(--gold);font-weight:700}
-.controls{position:absolute;z-index:500;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:560px}
-.controls button,.phone button{cursor:pointer;border:1px solid var(--line);background:#121820e6;color:var(--text);padding:7px 10px;border-radius:8px;font-weight:600;font-size:12.5px}
-.controls button:hover{border-color:var(--gold)}
-.controls .lbl{width:100%;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-.phone{position:absolute;z-index:600;right:14px;bottom:14px;width:250px;background:#05070a;border:2px solid #2d3a4d;border-radius:26px;padding:16px 14px 14px;box-shadow:0 20px 50px #000a;display:none}
-.phone .notch{width:70px;height:6px;border-radius:6px;background:#1c2533;margin:0 auto 10px}
-.phone .q{font-size:17px;font-weight:800;margin:4px 0}
-.phone .c{font-size:44px;font-weight:900;color:var(--amber);text-align:center;font-variant-numeric:tabular-nums}
-.phone .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.phone .ok{background:#16351f;border-color:#2f7a48}.phone .help{background:#3a1218;border-color:#8a2531}
-.legend{position:absolute;z-index:500;top:10px;left:50px;background:#0e131ae6;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
-.legend span{margin-right:10px}
-.amb{width:22px;height:22px;border-radius:6px;background:#fff;display:grid;place-items:center;color:#d8192b;font-weight:900;font-size:15px;border:3px solid var(--green)}
-.amb.EN_ROUTE{border-color:var(--amber)}.amb.AT_SCENE{border-color:var(--red)}.amb.TO_HOSPITAL{border-color:var(--violet)}
-.hosp{width:24px;height:24px;border-radius:50%;background:#0b3d5c;border:2px solid var(--cyan);color:#fff;display:grid;place-items:center;font-weight:900;font-size:12px}
-.down{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 #ff4d5eaa;animation:pd 1s infinite}
-.down.sus{background:var(--amber)}
-@keyframes pd{0%{box-shadow:0 0 0 0 #ff4d5ecc}100%{box-shadow:0 0 0 22px #ff4d5e00}}
-.leaflet-container{background:#0a0d12}
-.darktiles{filter:invert(1) hue-rotate(180deg) brightness(.78) contrast(.92) saturate(.6)}
-.leaflet-tooltip{background:#121820;color:var(--text);border:1px solid var(--line)}
-.empty{color:var(--muted);font-size:12.5px;padding:8px 2px}
-@media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:56px 55vh auto 92px}aside{grid-column:1;grid-row:3}footer{grid-row:4}}
+html,body{margin:0;height:100%;background:var(--asphalt);color:var(--text);font:14px/1.4 var(--display);font-stretch:100%;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:1fr 420px;grid-template-rows:64px 1fr 84px;height:100vh}
+
+/* top bar */
+.top{grid-column:1/3;display:flex;align-items:center;gap:22px;padding:0 22px;border-bottom:1px solid var(--line);background:var(--asphalt)}
+.mark{display:flex;align-items:center;gap:12px}
+.mark svg{display:block}
+.word{font-weight:800;font-stretch:70%;font-size:24px;letter-spacing:.02em}
+.tag{color:var(--muted);font-size:13px}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:22px;color:var(--muted);font-variant-numeric:tabular-nums}
+.live{display:flex;align-items:center;gap:8px}
+.lamp{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.lamp.off{background:var(--faint);box-shadow:none}
+.btn{border:1px solid var(--line2);background:var(--ink);padding:8px 13px;border-radius:999px;cursor:pointer;font-weight:600;font-size:13px;transition:border-color .3s var(--ease),background .3s var(--ease)}
+.btn:hover{border-color:var(--amber)}
+.btn:active{transform:translateY(1px)}
+.clock{font-family:var(--mono);font-size:13px;color:var(--text)}
+
+/* map */
+#map{grid-column:1;grid-row:2;position:relative;background:var(--asphalt)}
+.leaflet-container{background:var(--asphalt);font-family:var(--display)}
+.nighttiles{filter:invert(1) hue-rotate(180deg) brightness(.52) contrast(.95) saturate(.15) sepia(.18)}
+.leaflet-control-attribution{background:#0E0F11cc!important;color:var(--faint)!important}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-bar a{background:var(--ink)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-tooltip{background:var(--ink);color:var(--text);border:1px solid var(--line2);box-shadow:none;font-size:12px}
+.leaflet-tooltip:before{display:none}
+.rider{width:7px;height:7px;border-radius:50%;background:var(--lamp);box-shadow:0 0 6px #F5E6C899}
+.fall{position:relative;width:16px;height:16px}
+.fall i{position:absolute;inset:4px;border-radius:50%;background:var(--amber)}
+.fall.red i{background:var(--red)}
+.fall b{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid var(--amber);animation:ring 1.8s var(--ease) infinite}
+.fall.red b{border-color:var(--red)}
+@keyframes ring{from{transform:scale(.6);opacity:1}to{transform:scale(3.4);opacity:0}}
+.golden{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;border:2px solid var(--amber);animation:golden 1.6s var(--ease) forwards;pointer-events:none}
+@keyframes golden{0%{transform:scale(.2);opacity:1}100%{transform:scale(7);opacity:0}}
+.unit svg,.hosp svg{display:block;filter:drop-shadow(0 1px 2px #000)}
+
+.sim{position:absolute;z-index:500;left:16px;bottom:16px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:600px}
+.sim span{color:var(--muted);font-size:12px;margin-right:4px}
+.sim .btn{background:#16181Ce6;padding:7px 11px;font-size:12.5px}
+.note-sim{position:absolute;z-index:500;left:16px;top:14px;color:var(--muted);font-size:12px;background:#0E0F11cc;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+
+/* rider phone */
+.phone{position:absolute;z-index:600;right:18px;bottom:18px;width:236px;background:#09090B;border:1px solid var(--line2);border-radius:28px;padding:14px 16px 16px;box-shadow:0 30px 60px #000c;
+  transform:translateY(24px);opacity:0;pointer-events:none;transition:transform .5s var(--ease),opacity .5s var(--ease)}
+.phone.on{transform:none;opacity:1;pointer-events:auto}
+.phone .bar{width:64px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 12px}
+.phone .app-name{color:var(--muted);font-size:11.5px}
+.phone h4{margin:6px 0 2px;font-size:19px;font-stretch:85%;font-weight:800;line-height:1.15}
+.phone p{margin:0;color:var(--muted);font-size:12.5px}
+.phone .count{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:64px;line-height:1;text-align:center;color:var(--amber);margin:8px 0 6px;font-variant-numeric:tabular-nums}
+.phone .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phone .two button{border-radius:14px;padding:10px 0;border:1px solid var(--line2);background:var(--ink);cursor:pointer;font-weight:700}
+.phone .two .help{border-color:#E5484D66;color:#FFB4B6}
+
+/* side panel */
+aside{grid-column:2;grid-row:2;border-left:1px solid var(--line);background:var(--ink);display:flex;flex-direction:column;min-height:0}
+.score{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.score div{padding:14px 18px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.score div:nth-child(2n){border-right:0}
+.score div:nth-child(n+3){border-bottom:0}
+.score b{display:block;font-weight:800;font-stretch:62%;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.score small{color:var(--muted);font-size:12px}
+.score .gold b{color:var(--amber)}
+.sect{display:flex;align-items:baseline;justify-content:space-between;padding:14px 18px 8px}
+.sect h2{margin:0;font-size:15px;font-weight:700;font-stretch:90%}
+.sect span{color:var(--muted);font-size:12px}
+.list{overflow:auto;flex:1;min-height:0;padding:0 12px 10px}
+.empty{padding:28px 8px;color:var(--muted);text-align:center;font-size:13.5px}
+.empty b{display:block;color:var(--text);font-size:18px;font-stretch:85%;margin-bottom:4px}
+.card{display:grid;grid-template-columns:58px 1fr;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:var(--asphalt);
+  animation:enter .6s var(--ease) both}
+@keyframes enter{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.card.DISMISSED{opacity:.55}
+.card.CONFIRMED{border-color:#E5484D55}
+.dial{position:relative;width:58px;height:58px}
+.dial svg{transform:rotate(-90deg)}
+.dial .t{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-stretch:62%;font-size:16px;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:baseline;gap:8px}
+.who b{font-size:15.5px}
+.state{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted)}
+.state.SUSPECTED{color:var(--amber);border-color:#F2A93B66}
+.state.CONFIRMED{color:#FF9EA1;border-color:#E5484D66}
+.meta{color:var(--muted);font-size:12px;margin-top:2px}
+.steps{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:6px;padding:2px 0;color:#CFC9BF}
+.steps em{font-style:normal;color:var(--faint);font-family:var(--mono);font-size:11.5px}
+.receipts{max-height:178px;overflow:auto;padding:0 12px 12px;border-top:1px solid var(--line)}
+.rc{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:12.5px;padding:8px 6px;border-bottom:1px solid var(--line);animation:enter .5s var(--ease) both}
+.rc .k{color:var(--muted);font-size:11.5px}
+.rc.HOSPITAL_PREALERT .k{color:var(--calm)}.rc.FAMILY_SMS .k{color:var(--lamp)}.rc.AMBULANCE_DISPATCH .k{color:#FF9EA1}.rc.AMBULANCE_STANDBY .k{color:var(--amber)}
+
+/* pipeline rail */
+.rail{grid-column:1/3;grid-row:3;border-top:1px solid var(--line);background:var(--asphalt);position:relative;display:flex;align-items:center;padding:0 22px;gap:0}
+.rail .track{position:absolute;left:60px;right:60px;top:50%;height:1px;background:linear-gradient(90deg,var(--line2),var(--amber-dim),var(--line2))}
+.node{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.node .dot{width:12px;height:12px;border-radius:50%;background:var(--asphalt);border:2px solid var(--line2);transition:border-color .4s var(--ease),box-shadow .4s var(--ease)}
+.node.hot .dot{border-color:var(--amber);box-shadow:0 0 12px var(--amber)}
+.node b{font-size:12.5px;font-weight:700}
+.node code{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.bead{position:absolute;z-index:2;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--amber);box-shadow:0 0 14px var(--amber);opacity:0;transition:left .9s var(--ease),opacity .3s}
+
+/* self-test drawer */
+.drawer{position:fixed;z-index:900;inset:0 0 0 auto;width:min(560px,100vw);background:var(--ink);border-left:1px solid var(--line2);transform:translateX(100%);transition:transform .5s var(--ease);display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer header{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.drawer h3{margin:0;font-size:20px;font-stretch:85%}
+.drawer .body{overflow:auto;padding:14px 20px 24px}
+.verdict{font-weight:800;font-stretch:62%;font-size:46px;line-height:1}
+.verdict.PASS{color:var(--calm)}.verdict.FAIL{color:var(--red)}.verdict.RUNNING{color:var(--amber)}
+.case h4{margin:18px 0 6px;font-size:14px}
+.chk{display:grid;grid-template-columns:18px 52px 1fr;gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.chk .s{width:12px;height:12px;border-radius:50%;margin-top:4px;border:2px solid var(--line2)}
+.chk.ok .s{background:var(--calm);border-color:var(--calm)}
+.chk.wait .s{border-color:var(--amber);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.chk em{font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.chk small{display:block;color:var(--muted);font-size:12px}
+.streams{margin-top:8px;font-size:12.5px;color:var(--muted)}
+
+/* intro: the streetlights come on */
+.intro{position:fixed;z-index:1000;inset:0;background:var(--asphalt);display:grid;place-items:center;transition:opacity .9s var(--ease)}
+.intro.out{opacity:0;pointer-events:none}
+.intro svg{position:absolute;inset:0;width:100%;height:100%}
+.intro path{fill:none;stroke:var(--amber);stroke-width:1.4;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 4px #F2A93B)}
+.intro h1{position:relative;margin:0;text-align:center;font-weight:800;font-stretch:62%;font-size:clamp(48px,9vw,128px);line-height:.9;letter-spacing:.01em;opacity:0;transform:translateY(10px);filter:blur(6px);transition:all 1.1s var(--ease) .9s}
+.intro h1 span{display:block;font-weight:400;font-stretch:100%;font-size:clamp(15px,1.6vw,20px);color:var(--muted);margin-top:14px;letter-spacing:0}
+.intro.lit h1{opacity:1;transform:none;filter:none}
+
+@media (max-width:980px){.app{grid-template-columns:1fr;grid-template-rows:56px 56vh auto 84px;height:auto;min-height:100vh}aside{grid-column:1;grid-row:3}.rail{grid-row:4;padding:0 8px}
+  .top{padding:0 14px;gap:10px}.tag,#fleet,.clock{display:none}.word{font-size:20px}.top .right{gap:10px}.btn{padding:7px 10px}
+  .sim{left:0;right:0;bottom:10px;max-width:none;flex-wrap:nowrap;overflow-x:auto;padding:0 12px}.sim span{display:none}.sim .btn{flex:none}
+  .node code{display:none}.node b{font-size:11px;text-align:center}.phone{right:10px;bottom:58px;width:210px}.list{max-height:60vh}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="intro" id="intro"><svg id="introsvg" preserveAspectRatio="xMidYMid meet"></svg>
+  <h1>GOLDEN HOUR<span id="introline">24 riders on the road tonight</span></h1></div>
+
 <div class="app">
-  <header>
-    <div class="brand"><div class="sun"></div><div>GOLDEN HOUR<small>Two-wheeler crash response, streaming on Condense</small></div></div>
-    <div class="live">
-      <span><span class="dot" id="dot"></span><span id="livetxt">connecting…</span></span>
+  <div class="top">
+    <div class="mark">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="#2A2E36" stroke-width="3"/><circle cx="15" cy="15" r="12" fill="none" stroke="#F2A93B" stroke-width="3" stroke-linecap="round" stroke-dasharray="56 76" transform="rotate(-90 15 15)"/><circle cx="15" cy="15" r="3" fill="#F2A93B"/></svg>
+      <div class="word">GOLDEN HOUR</div>
+      <div class="tag">Two-wheeler crashes, verified and answered in seconds · streaming on Condense</div>
+    </div>
+    <div class="right">
+      <span class="live"><span class="lamp off" id="lamp"></span><span id="livetxt">connecting</span></span>
       <span id="fleet"></span>
-      <span id="clock"></span>
-    </div>
-  </header>
-  <div id="map">
-    <div class="legend"><span>● riders</span><span style="color:#ff4d5e">● crash</span><span style="color:#ffb020">● checking</span><span>✚ ambulance</span><span style="color:#4cc3ff">H trauma centre</span> · all data simulated</div>
-    <div class="controls">
-      <div class="lbl">Make something happen on a random rider (simulated)</div>
-      <button data-k="crash">Crash</button><button data-k="slide">Slide</button><button data-k="crash_silent">Crash, phone dies</button>
-      <button data-k="pothole">Pothole</button><button data-k="speed_breaker">Speed breaker</button>
-      <button data-k="parked_drop">Parked bike knocked over</button><button data-k="fall_ok">Small fall, rider OK</button>
-    </div>
-    <div class="phone" id="phone">
-      <div class="notch"></div>
-      <div class="sub">Golden Hour · rider app</div>
-      <div class="q" id="pq">Are you OK?</div>
-      <div class="sub" id="pd">We felt a hard fall. Help is sent automatically unless you tap.</div>
-      <div class="c" id="pc">12</div>
-      <div class="btns"><button class="ok" id="pok">I'm OK</button><button class="help" id="phelp">Send help</button></div>
+      <button class="btn" id="testbtn">Check every stage</button>
+      <span class="clock" id="clock"></span>
     </div>
   </div>
-  <aside>
-    <div class="tiles">
-      <div class="tile good"><div class="v" id="t-real">0 / 0</div><div class="l">Real crashes · help sent <span id="t-pend"></span></div></div>
-      <div class="tile good"><div class="v" id="t-false">0</div><div class="l">Ambulances sent to a pothole</div></div>
-      <div class="tile"><div class="v" id="t-filt">0</div><div class="l">Bumps, drops &amp; OK falls filtered</div></div>
-      <div class="tile gold"><div class="v" id="t-lat">–</div><div class="l">Median impact → dispatch</div></div>
+
+  <div id="map">
+    <div class="note-sim">Simulated city · ambulances drive at <span id="scale">10</span>× speed</div>
+    <div class="sim"><span>Simulate</span>
+      <button class="btn" data-k="crash">Crash</button><button class="btn" data-k="slide">Slide</button>
+      <button class="btn" data-k="crash_silent">Crash, phone dies</button><button class="btn" data-k="pothole">Pothole</button>
+      <button class="btn" data-k="speed_breaker">Speed breaker</button><button class="btn" data-k="parked_drop">Parked bike knocked over</button>
+      <button class="btn" data-k="fall_ok">Small fall, rider is fine</button>
     </div>
-    <h3>Incidents</h3>
-    <div class="list" id="incidents"><div class="empty">Waiting for the first impact…</div></div>
-    <h3>Messages sent</h3>
-    <div class="notes" id="notes"></div>
+    <div class="phone" id="phone"><div class="bar"></div><div class="app-name">Golden Hour on the rider's phone</div>
+      <h4 id="pq">Are you OK?</h4><p id="pd">We felt a hard fall. Help comes on its own unless you tap.</p>
+      <div class="count" id="pc">12</div>
+      <div class="two"><button id="pok">I'm OK</button><button class="help" id="phelp">Send help</button></div></div>
+  </div>
+
+  <aside>
+    <div class="score">
+      <div class="gold"><b id="s-real">0</b><small>crashes answered <span id="s-pend"></span></small></div>
+      <div><b id="s-false">0</b><small>ambulances sent to a pothole</small></div>
+      <div><b id="s-filt">0</b><small>bumps, drops and OK falls let go</small></div>
+      <div class="gold"><b id="s-lat">–</b><small>impact to ambulance, median</small></div>
+    </div>
+    <div class="sect"><h2>Tonight</h2><span id="opencount"></span></div>
+    <div class="list" id="list"></div>
+    <div class="sect"><h2>Messages sent</h2><span>simulated</span></div>
+    <div class="receipts" id="receipts"></div>
   </aside>
-  <footer id="pipeline"></footer>
+
+  <div class="rail" id="rail"><div class="track"></div><div class="bead" id="bead"></div></div>
 </div>
+
+<div class="drawer" id="drawer"><header><h3>Every stage, checked live</h3><button class="btn" id="rerun" style="margin-left:auto">Run again</button><button class="btn" id="close">Close</button></header>
+  <div class="body" id="testbody"></div></div>
+
 <script>
-const PIPE=[
-  ["stage","Input connector","Rider devices (sim)"],["arrow","rider_telemetry"],
-  ["stage","Transform 1","Impact detector"],["arrow","impact_candidates"],
-  ["stage","Transform 2","Crash verifier"],["arrow","incidents"],
-  ["stage","Transform 3","Dispatcher"],["arrow","dispatch_orders"],
-  ["stage","Output + HTTP","Control room"]
-];
-const STAGE_TOPIC={"Rider devices (sim)":"rider_telemetry","Impact detector":"impact_candidates","Crash verifier":"incidents","Dispatcher":"dispatch_orders","Control room":"notifications"};
-const pipeEl=document.getElementById('pipeline');
-pipeEl.innerHTML=PIPE.map(p=>p[0]==="stage"
-  ?`<div class="stage" data-t="${STAGE_TOPIC[p[2]]}"><div class="s">${p[1]}</div><div class="n">${p[2]}</div></div>`
-  :`<div class="arrow" data-t="${p[1]}"><code>${p[1]}</code><span class="r">0/s</span></div>`).join("");
-
-const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([12.95,77.62],12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'darktiles',
-  attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-const layers={riders:{},amb:{},hosp:{},down:{},lines:{}};
-const icon=(html,cls,size)=>L.divIcon({html,className:'',iconSize:[size,size],iconAnchor:[size/2,size/2]});
-const fmt=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+":"+String(s%60).padStart(2,'0')};
+"use strict";
+const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let phoneFor=null, lastState=null, fitted=false;
+const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});
+const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
 
-document.querySelectorAll('.controls button').forEach(b=>b.onclick=()=>fetch('api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:b.dataset.k})}));
-function respond(r){ if(!phoneFor) return; fetch('api/respond',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rider_id:phoneFor.rider_id,response:r})}); document.getElementById('pq').textContent=r==="ok"?"Glad you're OK":"Help is on the way"; }
-document.getElementById('pok').onclick=()=>respond('ok');
-document.getElementById('phelp').onclick=()=>respond('help');
+/* ---------- pipeline rail ---------- */
+const STAGES=[["Simulator","rider_telemetry"],["Impact detector","impact_candidates"],["Crash verifier","incidents"],["Dispatcher","dispatch_orders"],["Control room","notifications"]];
+$("rail").insertAdjacentHTML("beforeend",STAGES.map((s,i)=>`<div class="node" data-i="${i}" data-t="${s[1]}"><span class="dot"></span><b>${s[0]}</b><code data-c="${s[1]}">${s[1]} · 0</code></div>`).join(""));
+const nodes=[...document.querySelectorAll(".node")];
+function beadRun(from,to){
+  const bead=$("bead"), rail=$("rail").getBoundingClientRect();
+  const x=i=>{const r=nodes[i].querySelector(".dot").getBoundingClientRect();return r.left+r.width/2-rail.left};
+  bead.style.transition="none";bead.style.left=x(from)+"px";bead.style.opacity=1;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{bead.style.transition="";bead.style.left=x(to)+"px";
+    for(let i=from;i<=to;i++) setTimeout(()=>{nodes[i].classList.add("hot");setTimeout(()=>nodes[i].classList.remove("hot"),1200)},(i-from)*230);
+    setTimeout(()=>bead.style.opacity=0,1100);}));
+}
 
+/* ---------- map ---------- */
+const map=L.map("map",{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([12.955,77.625],12.25);
+L.control.zoom({position:"topright"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"nighttiles",attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
+const div=(html,size)=>L.divIcon({html,className:"",iconSize:[size,size],iconAnchor:[size/2,size/2]});
+const ICON={
+  unit:s=>`<div class="unit"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5" fill="#ECE7DF" stroke="${s==="AVAILABLE"?"#9FB7A6":s==="TO_HOSPITAL"?"#F5E6C8":"#F2A93B"}" stroke-width="2"/><path d="M12 8.6v6.8M8.6 12h6.8" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/></svg></div>`,
+  hosp:()=>`<div class="hosp"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="2" y="2" width="18" height="18" rx="5" fill="#16181C" stroke="#9FB7A6" stroke-width="1.6"/><path d="M7.5 6.5v9M14.5 6.5v9M7.5 11h7" stroke="#9FB7A6" stroke-width="2" stroke-linecap="round"/></svg></div>`
+};
+const L_={riders:{},units:{},hosp:{},falls:{},lines:{}};
+let world=null, phoneFor=null, seenStatus={}, seenOrders={};
+
+fetch("api/world").then(r=>r.json()).then(w=>{world=w;$("scale").textContent=w.ambulance_time_scale;
+  $("introline").textContent=`${w.riders} riders on the road tonight`;
+  w.routes.forEach(r=>L.polyline(r,{color:"#F2A93B",weight:1.2,opacity:.22,interactive:false}).addTo(map));
+  intro(w.routes);}).catch(()=>intro([]));
+
+/* ---------- intro: streetlights switch on along the routes, once per session ---------- */
+function intro(routes){
+  const el=$("intro");
+  if(store.get("gh-intro")||matchMedia("(prefers-reduced-motion: reduce)").matches||!routes.length){el.remove();return}
+  store.set("gh-intro","1");
+  const pts=routes.flat(), lats=pts.map(p=>p[0]), lons=pts.map(p=>p[1]);
+  const [a,b,c,d]=[Math.min(...lats),Math.max(...lats),Math.min(...lons),Math.max(...lons)];
+  const W=1000,H=700,pad=60, sx=v=>pad+(v-c)/(d-c)*(W-2*pad), sy=v=>pad+(b-v)/(b-a)*(H-2*pad);
+  const svg=$("introsvg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  routes.forEach((r,i)=>{const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    p.setAttribute("d","M"+r.map(q=>sx(q[1]).toFixed(1)+","+sy(q[0]).toFixed(1)).join("L"));svg.appendChild(p);
+    const len=p.getTotalLength();p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+    p.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:1400,delay:i*140,easing:"cubic-bezier(.22,.8,.24,1)",fill:"forwards"});});
+  requestAnimationFrame(()=>el.classList.add("lit"));
+  setTimeout(()=>{el.classList.add("out");setTimeout(()=>el.remove(),900)},3300);
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll(".sim .btn").forEach(b=>b.onclick=()=>post("api/command",{kind:b.dataset.k}));
+function respond(r){if(!phoneFor)return;post("api/respond",{rider_id:phoneFor.rider_id,response:r});$("pq").textContent=r==="ok"?"Glad you're OK":"Help is on the way";}
+$("pok").onclick=()=>respond("ok");$("phelp").onclick=()=>respond("help");
+
+/* ---------- render ---------- */
+function dial(inc,now){
+  const left=inc.status==="DISMISSED"?0:Math.max(0,3600-(now-inc.impact_ts)), f=left/3600, C=2*Math.PI*24;
+  const col=inc.status==="CONFIRMED"?"#F2A93B":inc.status==="SUSPECTED"?"#F2A93B":"#5E5B56";
+  return `<div class="dial"><svg width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="#2A2E36" stroke-width="4"/>
+  <circle cx="29" cy="29" r="24" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}"/></svg>
+  <div class="t">${inc.status==="DISMISSED"?"–":mmss(left).slice(0,5)}</div></div>`;
+}
 function draw(s){
-  lastState=s;
-  const age=s.last_event_age_s;
-  document.getElementById('dot').className='dot'+(age===null||age>5?' stale':'');
-  document.getElementById('livetxt').textContent=age===null?'no data yet':(age>5?`stale ${age}s`:'LIVE');
-  document.getElementById('fleet').textContent=`${s.riders.length} riders · ${s.ambulances.filter(a=>a.state==="AVAILABLE").length}/${s.ambulances.length} ambulances free`;
-  // riders
-  const active={}; s.incidents.forEach(i=>{ if(i.status!=="DISMISSED") active[i.rider_id]=i; });
-  for(const r of s.riders){
-    let m=layers.riders[r.rider_id];
-    if(!m){ m=layers.riders[r.rider_id]=L.circleMarker([r.lat,r.lon],{radius:4,color:'#4cc3ff',weight:1,fillOpacity:.9}).addTo(map).bindTooltip(''); }
-    m.setLatLng([r.lat,r.lon]); m.setTooltipContent(`${esc(r.rider_name)} · ${r.speed_kmh} km/h`);
+  const age=s.last_event_age_s, live=age!==null&&age<=5;
+  $("lamp").className="lamp"+(live?"":" off"); $("livetxt").textContent=live?"Live":(age===null?"waiting for the city":"reconnecting");
+  const free=s.ambulances.filter(a=>a.state==="AVAILABLE").length;
+  $("fleet").textContent=`${s.riders.length} riders · ${free} of ${s.ambulances.length} ambulances free`;
+  const now=s.now, orders=s.orders||{};
+
+  const open={}; s.incidents.forEach(i=>{if(i.status!=="DISMISSED"&&!(i.status==="CONFIRMED"&&now-i.decided_at>600)) open[i.rider_id]=open[i.rider_id]||i;});
+  for(const r of s.riders){ if(open[r.rider_id]) { if(L_.riders[r.rider_id]){map.removeLayer(L_.riders[r.rider_id]);delete L_.riders[r.rider_id]} continue; }
+    if(!L_.riders[r.rider_id]) L_.riders[r.rider_id]=L.marker([r.lat,r.lon],{icon:div('<div class="rider"></div>',7),interactive:true}).addTo(map).bindTooltip("");
+    L_.riders[r.rider_id].setLatLng([r.lat,r.lon]).setTooltipContent(`${esc(r.rider_name)} · ${Math.round(r.speed_kmh)} km/h`); }
+  for(const id of Object.keys(L_.falls)) if(!open[id]){map.removeLayer(L_.falls[id].m);delete L_.falls[id];}
+  for(const [rid,i] of Object.entries(open)){
+    const red=i.status==="CONFIRMED", key=i.incident_id;
+    if(!L_.falls[rid]||L_.falls[rid].key!==key){ if(L_.falls[rid]) map.removeLayer(L_.falls[rid].m);
+      L_.falls[rid]={key,red,m:L.marker([i.lat,i.lon],{icon:div(`<div class="fall${red?" red":""}"><b></b><i></i><span class="golden"></span></div>`,16),zIndexOffset:1000}).addTo(map).bindTooltip(esc(i.rider_name))};
+    } else if(L_.falls[rid].red!==red){ L_.falls[rid].red=red; L_.falls[rid].m.setIcon(div(`<div class="fall${red?" red":""}"><b></b><i></i></div>`,16)); }
   }
-  // incident markers
-  Object.keys(layers.down).forEach(id=>{ if(!active[id]){ map.removeLayer(layers.down[id]); delete layers.down[id]; }});
-  for(const [rid,i] of Object.entries(active)){
-    const html=`<div class="down ${i.status==="SUSPECTED"?"sus":""}"></div>`;
-    if(!layers.down[rid]) layers.down[rid]=L.marker([i.lat,i.lon],{icon:icon(html,'',18),zIndexOffset:1000}).addTo(map).bindTooltip(esc(i.rider_name));
-    else layers.down[rid].setIcon(icon(html,'',18));
-  }
-  // hospitals
-  for(const h of s.hospitals){
-    const html=`<div class="hosp" title="${esc(h.name)}">H</div>`;
-    if(!layers.hosp[h.hospital_id]) layers.hosp[h.hospital_id]=L.marker([h.lat,h.lon],{icon:icon(html,'',24)}).addTo(map).bindTooltip('');
-    layers.hosp[h.hospital_id].setTooltipContent(`${esc(h.name)} · level ${h.trauma_level} · ${h.trauma_beds_free}/${h.trauma_beds_total} trauma beds free`);
-  }
-  // ambulances + route lines
-  const orders=s.orders||{};
-  const byAmb={}; Object.values(orders).forEach(o=>byAmb[o.ambulance_id]=o);
+  for(const h of s.hospitals){ if(!L_.hosp[h.hospital_id]) L_.hosp[h.hospital_id]=L.marker([h.lat,h.lon],{icon:div(ICON.hosp(),22)}).addTo(map).bindTooltip("");
+    L_.hosp[h.hospital_id].setTooltipContent(`${esc(h.name)} · level ${h.trauma_level} trauma · ${h.trauma_beds_free} of ${h.trauma_beds_total} beds free`); }
+  const byUnit={}; Object.values(orders).forEach(o=>byUnit[o.ambulance_id]=o);
   for(const a of s.ambulances){
-    const html=`<div class="amb ${a.state}">+</div>`;
-    if(!layers.amb[a.ambulance_id]) layers.amb[a.ambulance_id]=L.marker([a.lat,a.lon],{icon:icon(html,'',22),zIndexOffset:900}).addTo(map).bindTooltip('');
-    const m=layers.amb[a.ambulance_id]; m.setLatLng([a.lat,a.lon]); m.setIcon(icon(html,'',22)); m.setTooltipContent(`${a.ambulance_id} · ${a.state.replace('_',' ').toLowerCase()}`);
-    const o=byAmb[a.ambulance_id]; const key=a.ambulance_id;
-    if(layers.lines[key]){ map.removeLayer(layers.lines[key]); delete layers.lines[key]; }
-    if(o && (a.state==="EN_ROUTE"||a.state==="AT_SCENE"||a.state==="TO_HOSPITAL") && a.incident_id===o.incident_id){
+    if(!L_.units[a.ambulance_id]) L_.units[a.ambulance_id]=L.marker([a.lat,a.lon],{icon:div(ICON.unit(a.state),24),zIndexOffset:900}).addTo(map).bindTooltip("");
+    const m=L_.units[a.ambulance_id]; if(m._st!==a.state){m.setIcon(div(ICON.unit(a.state),24));m._st=a.state;}
+    m.setLatLng([a.lat,a.lon]).setTooltipContent(`${a.ambulance_id} · ${a.state.replace("_"," ").toLowerCase()}`);
+    if(L_.lines[a.ambulance_id]){map.removeLayer(L_.lines[a.ambulance_id]);delete L_.lines[a.ambulance_id];}
+    const o=byUnit[a.ambulance_id];
+    if(o&&a.incident_id===o.incident_id&&a.state!=="AVAILABLE"){
       const h=s.hospitals.find(x=>x.hospital_id===o.hospital_id);
-      const pts=a.state==="TO_HOSPITAL"?[[a.lat,a.lon]]:[[a.lat,a.lon],[o.scene.lat,o.scene.lon]];
-      if(h) pts.push([h.lat,h.lon]);
-      layers.lines[key]=L.polyline(pts,{color:a.state==="TO_HOSPITAL"?'#a78bfa':'#ffb020',weight:3,dashArray:'6 6',opacity:.9}).addTo(map);
+      const pts=a.state==="TO_HOSPITAL"?[[a.lat,a.lon]]:[[a.lat,a.lon],[o.scene.lat,o.scene.lon]]; if(h) pts.push([h.lat,h.lon]);
+      L_.lines[a.ambulance_id]=L.polyline(pts,{color:a.state==="TO_HOSPITAL"?"#F5E6C8":"#F2A93B",weight:2.5,dashArray:"2 7",lineCap:"round",opacity:.95,interactive:false}).addTo(map);
     }
   }
-  if(!fitted && s.riders.length){ fitted=true; }
-  // scoreboard
+
+  // pipeline bead: one run per new decision
+  for(const i of s.incidents){ const k=i.incident_id+i.status;
+    if(!seenStatus[k]){ seenStatus[k]=1; if(Object.keys(seenStatus).length>1&&now-i.seen_at<4){ i.status==="SUSPECTED"?beadRun(0,2):beadRun(2,i.status==="CONFIRMED"?3:2);} } }
+  for(const id of Object.keys(orders)) if(!seenOrders[id]){ seenOrders[id]=1; if(now-orders[id].ts<4) setTimeout(()=>beadRun(3,4),900); }
+  nodes.forEach(n=>{n.querySelector("code").textContent=`${n.dataset.t} · ${(s.counts[n.dataset.t]||0).toLocaleString("en-IN")}`;});
+
   const b=s.scoreboard;
-  document.getElementById('t-real').textContent=`${b.real_dispatched} / ${b.real-b.pending_real}`;
-  document.getElementById('t-pend').textContent=b.pending_real?`(+${b.pending_real} checking)`:'';
-  document.getElementById('t-false').textContent=b.benign_dispatched;
-  document.getElementById('t-false').parentElement.className='tile '+(b.benign_dispatched?'':'good');
-  document.getElementById('t-filt').textContent=`${b.benign_filtered} / ${b.benign}`;
-  document.getElementById('t-lat').textContent=b.median_impact_to_dispatch_s==null?'–':`${b.median_impact_to_dispatch_s} s`;
-  // incidents
-  const now=s.now;
-  const list=s.incidents.slice(0,14).map(i=>{
-    const o=orders[i.incident_id];
-    const since=now-i.impact_ts;
-    const clock=i.status==="DISMISSED"?"":`<div class="clock" title="Golden hour left">${fmt(3600-since)}</div>`;
-    const steps=[`<li><span class="t">+0 s</span><span><b>Impact</b> · ${esc((i.evidence||[]).slice(0,2).join(' · '))}</span></li>`];
-    if(i.status==="SUSPECTED") steps.push(`<li><span class="t">now</span><span>Checking for ${Math.max(0,12-Math.floor(since))} s more: still down? phone answered?</span></li>`);
-    if(i.status!=="SUSPECTED") steps.push(`<li><span class="t">+${Math.round(i.decided_at-i.impact_ts)} s</span><span><b>${i.status==="CONFIRMED"?"Confirmed":"Dismissed"}</b> · ${esc(i.reason)}</span></li>`);
-    if(o){
-      steps.push(`<li><span class="t">+${Math.round(o.impact_to_dispatch_s)} s</span><span><b>${esc(o.ambulance_id)} dispatched</b> · ${o.km_to_scene} km, ETA ${Math.round(o.eta_scene_min)} min</span></li>`);
-      if(o.hospital_name) steps.push(`<li><span class="t"></span><span><b>Pre-alerted</b> ${esc(o.hospital_name)} · family informed</span></li>`);
-    }
-    return `<div class="card ${i.status}"><div class="row"><span class="name">${esc(i.rider_name||i.rider_id)}</span>
-      <span class="chip st-${i.status}">${i.status}</span>${i.status!=="DISMISSED"?`<span class="chip ${i.band}">${i.band} ${i.severity}</span>`:''}${clock}</div>
-      <div class="sub">${i.speed_before_kmh!=null?Math.round(i.speed_before_kmh)+' km/h · ':''}${i.peak_g!=null?(+i.peak_g).toFixed(1)+' g':''}</div>
-      <ul class="steps">${steps.join('')}</ul></div>`;
-  });
-  document.getElementById('incidents').innerHTML=list.join('')||'<div class="empty">Waiting for the first impact…</div>';
-  document.getElementById('notes').innerHTML=s.notifications.slice(0,12).map(n=>`<div class="note ${n.kind}"><span class="k">${esc(n.kind.replace(/_/g,' '))}</span>${esc(n.text)}<div class="sub">to ${esc(n.to)}</div></div>`).join('');
-  // pipeline
-  document.querySelectorAll('#pipeline .arrow').forEach(el=>{ const r=s.rates_per_s[el.dataset.t]||0; el.querySelector('.r').textContent=`${r}/s · ${s.counts[el.dataset.t]||0}`; });
-  document.querySelectorAll('#pipeline .stage').forEach(el=>{ const r=s.rates_per_s[el.dataset.t]||0; el.classList.toggle('hot',r>0); });
-  // rider phone
+  $("s-real").textContent=`${b.real_dispatched}/${b.real-b.pending_real}`;
+  $("s-pend").textContent=b.pending_real?`· ${b.pending_real} checking`:"";
+  $("s-false").textContent=b.benign_dispatched;
+  $("s-filt").textContent=b.benign_filtered;
+  $("s-lat").textContent=b.median_impact_to_dispatch_s==null?"–":`${Math.round(b.median_impact_to_dispatch_s)} s`;
+
+  const shown=s.incidents.slice(0,14);
+  const openN=shown.filter(i=>i.status!=="DISMISSED").length;
+  $("opencount").textContent=openN?`${openN} open`:"";
+  $("list").innerHTML=shown.length?shown.map(i=>{
+    const o=orders[i.incident_id], st=[];
+    st.push(`<li><em>+0 s</em><span>${esc((i.evidence||[]).slice(0,2).join(" · "))}</span></li>`);
+    if(i.status==="SUSPECTED") st.push(`<li><em>now</em><span>Watching for ${Math.max(0,12-Math.floor(now-i.impact_ts))} s: still down? phone answered?</span></li>`);
+    else st.push(`<li><em>+${Math.round(i.decided_at-i.impact_ts)} s</em><span>${esc(i.reason)}</span></li>`);
+    if(o){ st.push(`<li><em>+${Math.round(o.impact_to_dispatch_s)} s</em><span>${esc(o.ambulance_id)} on its way · ${o.km_to_scene} km · about ${Math.max(1,Math.round(o.eta_scene_min))} min</span></li>`);
+      if(o.hospital_name) st.push(`<li><em></em><span>${esc(o.hospital_name)} told to expect them</span></li>`); }
+    const label={SUSPECTED:"Checking",CONFIRMED:"Crash",DISMISSED:"Let go"}[i.status];
+    return `<div class="card ${i.status}">${dial(i,now)}<div><div class="who"><b>${esc(i.rider_name||i.rider_id)}</b><span class="state ${i.status}">${label}</span></div>
+      <div class="meta">${i.speed_before_kmh!=null?Math.round(i.speed_before_kmh)+" km/h":""}${i.peak_g!=null?" · "+(+i.peak_g).toFixed(1)+" g":""}${i.status!=="DISMISSED"?" · "+i.band.toLowerCase():""}</div>
+      <ul class="steps">${st.join("")}</ul></div></div>`;}).join("")
+    :`<div class="empty"><b>Quiet roads</b>${s.riders.length} riders out, no incidents. Press Crash to see what happens.</div>`;
+
+  const NAMES={FAMILY_SMS:"Family",HOSPITAL_PREALERT:"Hospital",AMBULANCE_DISPATCH:"Crew",AMBULANCE_STANDBY:"Standby",ESCALATION:"Control",ALREADY_COVERED:"Control"};
+  $("receipts").innerHTML=s.notifications.slice(0,10).map(n=>`<div class="rc ${n.kind}"><span class="k">${NAMES[n.kind]||n.kind}</span><span>${esc(n.text)}</span></div>`).join("")||`<div class="empty" style="padding:14px">Nothing sent yet.</div>`;
+
   const sus=s.incidents.find(i=>i.status==="SUSPECTED");
-  const ph=document.getElementById('phone');
-  if(sus){ if(!phoneFor||phoneFor.incident_id!==sus.incident_id){ phoneFor=sus; document.getElementById('pq').textContent=`${sus.rider_name||sus.rider_id}, are you OK?`; }
-    document.getElementById('pc').textContent=Math.max(0,12-Math.floor(now-sus.impact_ts)); ph.style.display='block'; }
-  else { ph.style.display='none'; phoneFor=null; }
+  if(sus){ if(!phoneFor||phoneFor.incident_id!==sus.incident_id){phoneFor=sus;$("pq").textContent=`${sus.rider_name||sus.rider_id}, are you OK?`;}
+    $("pc").textContent=Math.max(0,12-Math.floor(now-sus.impact_ts)); $("phone").classList.add("on"); }
+  else { $("phone").classList.remove("on"); phoneFor=null; }
 }
-async function poll(){
-  try{ const r=await fetch('api/state',{cache:'no-store'}); if(r.ok) draw(await r.json()); }catch(e){ document.getElementById('livetxt').textContent='reconnecting…'; }
-  setTimeout(poll,1000);
-}
-setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour12:false})+' IST'},1000);
+async function poll(){ try{const r=await fetch("api/state",{cache:"no-store"}); if(r.ok) draw(await r.json());}catch(e){$("livetxt").textContent="reconnecting";$("lamp").className="lamp off";} setTimeout(poll,1000); }
+setInterval(()=>{$("clock").textContent=new Date().toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour12:false})+" IST"},1000);
 poll();
+
+/* ---------- self-test drawer ---------- */
+let testTimer=null;
+async function runTest(){
+  $("drawer").classList.add("on"); $("testbody").innerHTML=`<div class="verdict RUNNING">Running</div><p style="color:var(--muted)">Sending a real crash and a real pothole through every stage on Condense…</p>`;
+  const h=await fetch("api/health").then(r=>r.json()).catch(()=>null);
+  const {id}=await post("api/selftest").then(r=>r.json());
+  clearInterval(testTimer);
+  const tick=async()=>{ const r=await fetch("api/selftest?id="+id).then(x=>x.json()).catch(()=>null); if(!r) return;
+    $("testbody").innerHTML=`<div class="verdict ${r.status}">${r.status==="RUNNING"?"Running":r.status==="PASS"?"All clear":"Failed"}</div>
+      <p style="color:var(--muted);margin:6px 0 0">${r.elapsed_s} s · a crash must reach an ambulance; a pothole must be let go.</p>
+      ${h?`<div class="streams">${h.streams.map(x=>`${x.ok?"●":"○"} <code>${esc(x.topic)}</code> ${esc(x.detail)}`).join("<br>")}</div>`:""}
+      ${r.cases.map(c=>`<div class="case"><h4>${c.kind==="crash"?"A crash":"A pothole"}</h4>${c.steps.map(st=>`<div class="chk ${st.ok?"ok":"wait"}"><span class="s"></span><em>${st.after_s!=null?"+"+st.after_s+" s":""}</em>
+        <div>${esc(st.step)}<small>${esc(st.app)} · <code>${esc(st.topic)}</code>${st.detail?" · "+esc(st.detail):""}</small></div></div>`).join("")}</div>`).join("")}
+      ${r.status==="FAIL"?`<p style="color:#FF9EA1">The first unchecked line names the Condense app to open. Look at its logs and its environment variables.</p>`:""}`;
+    if(r.status!=="RUNNING") clearInterval(testTimer); };
+  testTimer=setInterval(tick,1500); tick();
+}
+$("testbtn").onclick=runTest; $("rerun").onclick=runTest; $("close").onclick=()=>{$("drawer").classList.remove("on");clearInterval(testTimer);};
 </script>
 </body>
 </html>
